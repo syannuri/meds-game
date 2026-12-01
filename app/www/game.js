@@ -4740,6 +4740,7 @@
         ${misArt(id)}<span class="tbody"><em class="tbab">${(m.chapter || '').replace(/^Babak (\d) · /, 'Babak $1 · ')}</em><b title="${m.title}">${m.nick || m.title}</b><small>${m.title} · ${route}</small>${stars}${(() => { const md = medalsOf(id); return md.length ? `<span class="tmedals" title="Medali tantangan">${MEDALS.filter((q) => md.includes(q.k)).map((q) => q.icon).join('')}</span>` : ''; })()}${ahli.includes(id) ? '<span class="tahli" title="Masinis Ahli">AHLI</span>' : ''}</span>
       </button></li>`;
     }).join('');
+    { const ml = $('missionList'); ml.style.setProperty('--tcols', Math.max(1, Math.ceil(ml.children.length / 2))); } // kolom carousel mengikuti jumlah kartu (2 baris), kartu terakhir tidak terlempar ke baris tersembunyi
     // carousel: geser ke misi berikutnya agar langsung terlihat
     requestAnimationFrame(() => { const L = $('missionList'), nx = L && L.querySelector('.ticket.next'); if (L && nx && L.scrollWidth > L.clientWidth) { const li = nx.closest('li'); L.scrollLeft = Math.max(0, li.offsetLeft - L.clientWidth * 0.35); } });
     const anyPlayed = MISSION_ORDER.some((id) => bestOf(id) > 0);
