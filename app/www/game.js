@@ -6069,7 +6069,7 @@
         });
       } else if (s.shed) { // hanggar stasiun klasik (acuan video intro Argo Senja): dinding bata berarkade di kedua sisi, atap rangka baja melengkung
         // berskylight kaca di puncak, lampu gantung, dan layar kaca kipas setengah lingkaran di mulut hanggar
-        const sA = s.x - 104, sB = s.x + 72, oL = -12.5, oR = 10.5, oc = (oL + oR) / 2, rw = (oR - oL) / 2, hs = 7.6, hr = 6.2, NA = 14, BAY = 8;
+        const sA = s.x - 104, sB = s.x + 72, oL = -12.5, oR = DBc ? DBc.t3 + 3.4 : 10.5, oc = (oL + oR) / 2, rw = (oR - oL) / 2, hs = 7.6, hr = DBc ? 7.4 : 6.2, NA = 14, BAY = 8;
         const brick = dk(mix('#8a4a32', '#a85d3e', p)), brickD = dk(mix('#6e3a27', '#874a31', p)), stoneT = dk(mix('#c9b48e', '#e2cfa8', p)), steel = dk('#3a3531'), steelL = dk('#57504a');
         const glow = kL > 0.05 ? mix('#3a3a44', '#ffcf86', clamp(kL * 1.1, 0, 1)) : mix('#e8c48a', '#fff0cf', 0.4); // jendela arkade: cahaya senja dari luar
         const sky = kL > 0.3 ? `rgba(255,214,150,${(0.25 + 0.2 * kL).toFixed(3)})` : 'rgba(255,240,214,0.82)';
@@ -6078,7 +6078,7 @@
         const ang = (k) => Math.PI * k / NA, rp = (d, an, r = 0) => W3(d, oc - Math.cos(an) * (rw - r), hs + Math.sin(an) * (hr - r * 0.7));
         for (let m = sA; m < sB; m += BAY) { const e = Math.min(sB, m + BAY), d1 = Math.max(1.3, m - x0), d2 = e - x0; if (d2 < 1.4 || d1 > FAR) continue;
           add(d2, () => {
-            if (e > s.x + PLAT_TO) { const f1 = Math.max(d1, s.x + PLAT_TO - x0), fl = dk(mix('#8e8578', '#a79e90', p)); if (d2 > f1) for (const [o0, o1] of [[oL, -2.3], [1.7, 3.4], [7.2, oR]]) quad(W3(f1, o0, 0.05), W3(d2, o0, 0.05), W3(d2, o1, 0.05), W3(f1, o1, 0.05), fl); } // lantai beton hanggar di luar ujung peron
+            if (e > s.x + PLAT_TO) { const f1 = Math.max(d1, s.x + PLAT_TO - x0), fl = dk(mix('#8e8578', '#a79e90', p)); if (d2 > f1) for (const [o0, o1] of DBc ? [[oL, -2.3], [DBc.t3 + 1.9, oR]] : [[oL, -2.3], [1.7, 3.4], [7.2, oR]]) quad(W3(f1, o0, 0.05), W3(d2, o0, 0.05), W3(d2, o1, 0.05), W3(f1, o1, 0.05), fl); } // lantai beton hanggar di luar ujung peron
             // dinding bata kiri & kanan dengan lengkung arkade berkaca hangat, pilaster, lis batu, jendela atas berbusur
             for (const o of [oL, oR]) {
               quad(W3(d1, o, 1), W3(d2, o, 1), W3(d2, o, hs), W3(d1, o, hs), brick);
