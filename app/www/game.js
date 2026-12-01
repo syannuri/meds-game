@@ -2631,11 +2631,13 @@
     const w = el.offsetWidth, h = el.offsetHeight, top0 = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0), M = 10;
     const blocks = [];
     if (trainScr && viewMode !== 'cab') blocks.push({ l: trainScr.x0 - 8, r: trainScr.x1 + 8, t: trainScr.top - 14, b: trainScr.bottom + 8 });
-    for (const q of [$('goalChips'), $('radio'), document.querySelector('.hud-top'), document.querySelector('.cluster'), $('lever'), ui.toast]) {
+    if (viewMode === 'cab' && CAB_BOARD && performance.now() - CAB_BOARD.at < 250) blocks.push({ l: CAB_BOARD.l - 6, r: CAB_BOARD.r + 6, t: CAB_BOARD.t - 6, b: CAB_BOARD.b + 6 });
+    for (const q of [$('goalChips'), $('radio'), document.querySelector('.hud-top'), document.querySelector('.cluster'), $('lever'), ui.toast, ui.precise, $('stopBox'), $('coachBubble'), document.querySelector('.hud-gauge')]) {
       if (!q || q.hidden || q.offsetParent === null) continue; const r = q.getBoundingClientRect(); if (r.width && r.height) blocks.push({ l: r.left - 6, r: r.right + 6, t: r.top - 6, b: r.bottom + 6 });
     }
     const lv = $('lever'), rx = lv && lv.offsetParent !== null ? lv.getBoundingClientRect().left - 8 : window.innerWidth - 96;
-    const cands = [[rx - w, 58 + top0], [rx - w, (trainScr ? trainScr.top : H * 0.45) - h - 16], [W * 0.5 - w / 2, 58 + top0], [M + 2, (trainScr ? trainScr.top : H * 0.45) - h - 16], [rx - w, H * 0.36]];
+    const bot = (q) => (q && !q.hidden && q.offsetParent !== null ? q.getBoundingClientRect().bottom : 0), yLow = Math.max(58 + top0, bot(ui.precise), bot($('radio')), bot(ui.toast.classList.contains('show') ? ui.toast : null)) + 8;
+    const cands = [[rx - w, 58 + top0], [rx - w, yLow], [rx - w, (trainScr ? trainScr.top : H * 0.45) - h - 16], [W * 0.5 - w / 2, 58 + top0], [M + 2, (trainScr ? trainScr.top : H * 0.45) - h - 16], [rx - w, H * 0.36], [M + 2, yLow + 40], [rx - w, H * 0.5], [W * 0.5 - w / 2, yLow]];
     let best = null, bestA = Infinity;
     for (const [x, y] of cands) {
       const R = { l: x, r: x + w, t: Math.max(top0 + 4, y), b: Math.max(top0 + 4, y) + h };
@@ -2646,6 +2648,7 @@
     const lx = Math.round(best.l) + 'px', ly = Math.round(best.t) + 'px';
     if (el.style.left !== lx || el.style.top !== ly) { el.style.left = lx; el.style.top = ly; el.style.right = 'auto'; }
   }
+  let CAB_BOARD = null; // persegi papan nama stasiun di layar kabin (diisi saat digambar) agar radio/kartu pos tidak menutupinya
   function placeRadio() {
     const el = $('radio'), top0 = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0);
     let y = 54 + top0;
@@ -2655,11 +2658,17 @@
       if (id === 'toast' && !o.classList.contains('show')) continue;
       const r = o.getBoundingClientRect(); if (r.height) y = Math.max(y, r.bottom + 6);
     }
+    const yMin = y; // radio tidak boleh naik menutupi panduan henti / toast
     // bila kereta (yang bisa naik saat kamera mendekat) berada di bawah posisi radio, cari pita kosong: di atas kereta, atau di bawahnya
     if (trainScr && mode === 'play' && viewMode !== 'cab') {
       const h = el.offsetHeight || 40, vh = window.innerHeight, tTop = trainScr.top - 6, tBot = trainScr.bottom + 6;
-      if (y + h > tTop && y < tBot) { const below = tBot; if (below + h < vh - 96) y = below; else if (tTop - h >= 8 + top0) y = Math.max(8 + top0, tTop - h); }
+      if (y + h > tTop && y < tBot) { const below = tBot; if (below + h < vh - 96) y = below; else if (tTop - h >= yMin) y = tTop - h; }
     }
+    // kabin: papan nama stasiun di kiri atas tidak boleh tertutup radio: geser radio ke kanan papan, atau ke bawahnya
+    { let lx = ''; const B = CAB_BOARD; if (viewMode === 'cab' && mode === 'play' && B && performance.now() - B.at < 250) { const w = el.offsetWidth || 300, h = el.offsetHeight || 50, vw = window.innerWidth, lv = $('lever'), rEdge = lv && lv.offsetParent !== null ? lv.getBoundingClientRect().left - 10 : vw - 90, cx = vw / 2;
+        const hit = cx - w / 2 < B.r + 8 && cx + w / 2 > B.l - 8 && y < B.b + 8 && y + h > B.t - 8;
+        if (hit) { if (B.r + 12 + w <= rEdge) lx = Math.round(B.r + 12 + w / 2) + 'px'; else y = Math.max(y, B.b + 8); } }
+      if (el.style.left !== lx) el.style.left = lx; }
     const ty = Math.round(y) + 'px'; if (el.style.top !== ty) el.style.top = ty;
     // geser ke kanan bila bertabrakan dengan chip sasaran di kiri atas
     const gc = $('goalChips'), rr = el.getBoundingClientRect();
@@ -3769,8 +3778,14 @@
     const hitR = (c, q, m) => q && c.x < q.right + m && c.x + bw > q.left - m && c.y < q.bottom + m && c.y + bh > q.top - m;
     const tq = trainScr && viewMode !== 'cab' ? { left: trainScr.x0, right: trainScr.x1, top: trainScr.top, bottom: trainScr.bottom } : null;
     const gq = $('goalChips') && $('goalChips').offsetParent !== null ? $('goalChips').getBoundingClientRect() : null;
-    const free = (c, m) => !hitR(c, tq, m) && !hitR(c, r, 4) && !hitR(c, rq && rq.height ? rq : null, 4) && !hitR(c, gq && gq.height ? gq : null, 4);
-    const best = cands.find((c) => free(c, 6)) || cands.find((c) => free(c, 0)) || cands.find((c) => !hitR(c, tq, 0)) || cands[0];
+    // instrumen yang tidak boleh tertutup gelembung: dasbor kabin, panel kecepatan, strip rute bawah, panduan henti, tuas
+    const lvq = $('lever') && $('lever').offsetParent !== null ? $('lever').getBoundingClientRect() : null;
+    const dq = viewMode === 'cab' && !CAB_FULL ? { left: 0, right: lvq ? lvq.left - 4 : vw * 0.88, top: vh * 0.6, bottom: vh } : null;
+    const iq = ['.hud-gauge', '.hud-bottom', '.precise', '#stopBox'].map((sel) => { const e = document.querySelector(sel); if (!e || e.hidden || e.offsetParent === null) return null; const q = e.getBoundingClientRect(); return q.width && q.height ? q : null; }).filter(Boolean);
+    const instr = (c) => (dq && hitR(c, dq, 0)) || iq.some((q) => hitR(c, q, 2));
+    const free = (c, m) => !hitR(c, tq, m) && !hitR(c, r, 4) && !hitR(c, rq && rq.height ? rq : null, 4) && !hitR(c, gq && gq.height ? gq : null, 4) && !instr(c);
+    cands.push(fit(vw / 2 - bw / 2, (rq ? rq.bottom : 56) + 8), fit(vw * 0.06, vh * 0.32), fit(vw * 0.5, vh * 0.32), fit(lvq ? lvq.left - bw - 12 : vw - bw - 96, vh * 0.3));
+    const best = cands.find((c) => free(c, 6)) || cands.find((c) => free(c, 0)) || cands.find((c) => !hitR(c, tq, 0) && !instr(c)) || cands.find((c) => !hitR(c, tq, 0)) || cands[0];
     bub.style.left = `${best.x}px`; bub.style.top = `${best.y}px`;
   }
 
@@ -6295,7 +6310,7 @@
       }
       // keramaian penumpang di peron kiri setiap stasiun (berdiri berkelompok, berkoper, berjalan)
       if (!MIS.freight) { const dB = s.x + 13 - x0, bL = !s.futur && dB > 1 ? W3(dB, -7.3, 4.6) : null, bR = bL ? W3(dB, -2.5, 3.0) : null; // papan nama: penumpang yang menutupinya di layar tidak digambar
-        for (const pp of stationCrowd(s, pass)) { const d = pp.cx - x0; if (d < 2.2 || d > Math.min(FAR, 90)) continue; const o = -2.95 - pp.z * 4.7;
+        for (const pp of stationCrowd(s, pass)) { const d = pp.cx - x0; if (d < 7 || d > Math.min(FAR, 90)) continue; const o = -2.95 - pp.z * 4.7; // terlalu dekat kamera: tampak raksasa & menutupi panel kecepatan, tidak digambar
         add(d, () => { const q = W3(d, o, 1); if (!q || q.k <= 1.2) return; if (bL && bR && d < dB + 0.5) { const w = 0.45 * q.k; if (q.x + w > bL.x && q.x - w < bR.x && q.y - 1.95 * q.k < bR.y) return; } crowdPax(c, q.x, q.y, q.k * 1.0, pp); }); } }
       // papan nama stasiun modern 3D (sama dengan tampilan samping): muka, sisi tebal menghadap rel, sisi atas, dua tiang pipa
       if (!s.futur) add(s.x + 13 - x0, () => {
@@ -6303,6 +6318,7 @@
         if (!l || !r || !lb || !rb) return;
         const pl = W3(d + 0.11, -6.4, 1), pr = W3(d + 0.11, -3.4, 1), plT = W3(d + 0.11, -6.4, 3.1), prT = W3(d + 0.11, -3.4, 3.1);
         if (pl && pr && plT && prT) { boardPost(c, pl.x, plT.y, pl.y, Math.max(1.2, 0.14 * pl.k), night); boardPost(c, pr.x, prT.y, pr.y, Math.max(1.2, 0.14 * pr.k), night); }
+        if (r.x > 0 && l.x < W && lb.y > 0 && l.y < H && r.x - l.x > 40) CAB_BOARD = { l: l.x, r: r.x, t: l.y, b: lb.y, at: performance.now() };
         stationBoard(c, l.x, l.y, r.x, lb.y, s.name, s.elev, { night, side: [r, W3(D2, -2.7, 4.4), W3(D2, -2.7, 3.1), rb], top: [l, r, W3(D2, -2.7, 4.4), W3(D2, -7.1, 4.4)] });
       });
       // marka henti
@@ -8541,14 +8557,15 @@
     // penanda struktur di depan (jembatan/terowongan/kabut) diproyeksikan ke rel
     for (const it of haliAhead(st.x)) { if (it.d < 30 || it.d > 1600 || !['bridge', 'tunnel', 'fog', 'neutral'].includes(it.kind)) continue; tag(W3(it.d, -2.6, 9.5), `${it.icon} ${it.kind === 'bridge' ? 'JEMBATAN' : it.kind === 'tunnel' ? 'TEROWONGAN' : it.kind === 'fog' ? 'KABUT' : 'NETRAL'}`, `${Math.round(it.d)} m`, it.rgb, -W * 0.1 * clamp(it.d / 400, 0, 1)); }
     // strip "DI DEPAN": hal yang akan dilalui berikutnya, berurutan dengan jaraknya
-    { const items = haliAhead(st.x).slice(0, 4), cw = W * 0.16, gap = W * 0.008, tw = items.length * cw + (items.length - 1) * gap, sx0 = W / 2 - tw / 2, sy = H * 0.085, sh = H * 0.05;
+    const hudTopB = (() => { const ht = document.querySelector('.hud-top'); const r = ht ? ht.getBoundingClientRect() : null; return r && r.height ? r.bottom : H * 0.12; })(); // strip di bawah bilah tombol atas, tidak bertumpuk
+    { const items = haliAhead(st.x).slice(0, 4), cw = W * 0.11, gap = W * 0.006, tw = items.length * cw + (items.length - 1) * gap, sx0 = W / 2 - tw / 2, sy = Math.max(H * 0.085, hudTopB + H * 0.035), sh = H * 0.05;
       c.font = FONT(900, H * 0.019); c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = `rgba(${WHT},0.55)`; if (items.length) c.fillText('DI DEPAN', W / 2, sy - H * 0.008);
       items.forEach((it, i) => { const x = sx0 + i * (cw + gap); c.fillStyle = `rgba(${it.rgb},0.12)`; roundRect(c, x, sy, cw, sh, 5); c.fill(); c.strokeStyle = `rgba(${it.rgb},0.7)`; c.lineWidth = 1; c.stroke();
         c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = `rgb(${it.rgb})`; c.font = FONT(900, H * 0.026); c.fillText(it.icon, x + 6, sy + sh / 2);
         c.font = FONT(900, H * 0.019); c.fillText(it.label, x + 6 + H * 0.03, sy + sh * 0.32, cw - H * 0.04); c.fillStyle = `rgba(${WHT},0.85)`; c.font = FONT(800, H * 0.019);
         c.fillText(it.d < 1 ? 'SEKARANG' : it.d >= 1000 ? `${(it.d / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(it.d)} m`, x + 6 + H * 0.03, sy + sh * 0.72, cw - H * 0.04); }); }
     // bingkai pandang AR: sudut pembidik tipis & label sistem
-    c.strokeStyle = `rgba(${RED},0.45)`; c.lineWidth = 1.5; const bx0 = W * 0.33, bx1 = W * 0.67, by0 = H * 0.2, by1 = H * 0.52, k = W * 0.025;
+    c.strokeStyle = `rgba(${RED},0.45)`; c.lineWidth = 1.5; const bx0 = W * 0.33, bx1 = W * 0.67, by0 = Math.max(H * 0.2, hudTopB + H * 0.035 + H * 0.05 + H * 0.06), by1 = Math.max(H * 0.52, by0 + H * 0.25), k = W * 0.025;
     c.beginPath(); for (const [x, y, sx, sy] of [[bx0, by0, 1, 1], [bx1, by0, -1, 1], [bx0, by1, 1, -1], [bx1, by1, -1, -1]]) { c.moveTo(x + sx * k, y); c.lineTo(x, y); c.lineTo(x, y + sy * k); } c.stroke();
     c.font = FONT(800, H * 0.02); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = `rgba(${RED},0.75)`; c.fillText('HALILINTAR · AR-DRIVE', bx0, by0 - 5);
     c.textAlign = 'right'; c.fillStyle = `rgba(${WHT},0.7)`; c.fillText(`μ ${(0.24 - 0.15 * wetA + 0.015 * wetA * Math.sin(tt * 0.7)).toFixed(2)} · ${wetA > 0.7 ? 'REL BASAH' : wetA > 0.15 ? 'REL MENGERING' : 'REL KERING'}`, bx1, by0 - 5);
