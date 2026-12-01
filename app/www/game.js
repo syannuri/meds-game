@@ -669,7 +669,7 @@
       lineSpeed: 200,
       hst: true, // fisika & papan REM kereta cepat (Agraveda listrik 200 km/h)
       stations: [
-        { name: 'SUKAMAJU', elev: '+386 m', x: 0, sched: 0, waiting: 0, grandJ: true },
+        { name: 'SUKAMAJU', elev: '+386 m', x: 0, sched: 0, waiting: 0, shed: true }, // hanggar bata beratap baja melengkung (acuan video intro Argo Senja)
         { name: 'KOTA KENCANA', elev: '+12 m', x: 15000, sched: 2910, waiting: 16, final: true, travelers: true, grand: true },
       ],
       passStations: [
@@ -896,7 +896,7 @@
       hst: true,
       neutral: [{ from: 6400, to: 6540 }, { from: 15400, to: 15540 }],
       // jalur ganda Bukit Barisan: jalur 2 (arah berlawanan) di kanan; tiap stasiun 3 jalur berwesel (jalur 3 lewat langsung). Berpapasan dengan Agraveda
-      double: { o: 4.6, st: 8.3, t3: 12.9, kilat: { cars: 6, loco: 'argo', stripe: ['#f08a24', '#7a3a96'], stripeR: [0.3, 0.42, 0.47], reflRGB: '196,104,58',
+      double: { o: 4.6, st: 8.3, t3: 12.9, kilat: { cars: 6, loco: 'argo', stripe: ['#64309a', '#e6b84c'], stripeR: [0.3, 0.42, 0.47], reflRGB: '196,104,58',
         who: ['Uchie', 'UC'], passMsg: 'Agraveda sudah lewat. Jalur 2 kembali kosong.', greetMsg: 'Salam klakson terbalas! Masinis Agraveda melambai dari kabinnya.', events: [
         { at: 3, arrive: true, from: 640, v: 60, stop: -92, msg: 'Agraveda AV 3802 dari Kota Barisan masuk Muara Kelam Baru di jalur 2, pelan menuju peron seberang. Kilat G1 berangkat di jalur 1: balas salam klaksonnya.' },
         { at: 7600, ahead: 2600, v: 200, slow: 140, t3: true, msg: 'Agraveda AV 3804 melintas langsung di jalur 3 Lembah Sikai tanpa berhenti. Kita berhenti di jalur 1: perhatikan papasannya di stasiun!' },
@@ -2631,11 +2631,13 @@
     const w = el.offsetWidth, h = el.offsetHeight, top0 = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0), M = 10;
     const blocks = [];
     if (trainScr && viewMode !== 'cab') blocks.push({ l: trainScr.x0 - 8, r: trainScr.x1 + 8, t: trainScr.top - 14, b: trainScr.bottom + 8 });
-    for (const q of [$('goalChips'), $('radio'), document.querySelector('.hud-top'), document.querySelector('.cluster'), $('lever'), ui.toast]) {
+    if (viewMode === 'cab' && CAB_BOARD && performance.now() - CAB_BOARD.at < 250) blocks.push({ l: CAB_BOARD.l - 6, r: CAB_BOARD.r + 6, t: CAB_BOARD.t - 6, b: CAB_BOARD.b + 6 });
+    for (const q of [$('goalChips'), $('radio'), document.querySelector('.hud-top'), document.querySelector('.cluster'), $('lever'), ui.toast, ui.precise, $('stopBox'), $('coachBubble'), document.querySelector('.hud-gauge')]) {
       if (!q || q.hidden || q.offsetParent === null) continue; const r = q.getBoundingClientRect(); if (r.width && r.height) blocks.push({ l: r.left - 6, r: r.right + 6, t: r.top - 6, b: r.bottom + 6 });
     }
     const lv = $('lever'), rx = lv && lv.offsetParent !== null ? lv.getBoundingClientRect().left - 8 : window.innerWidth - 96;
-    const cands = [[rx - w, 58 + top0], [rx - w, (trainScr ? trainScr.top : H * 0.45) - h - 16], [W * 0.5 - w / 2, 58 + top0], [M + 2, (trainScr ? trainScr.top : H * 0.45) - h - 16], [rx - w, H * 0.36]];
+    const bot = (q) => (q && !q.hidden && q.offsetParent !== null ? q.getBoundingClientRect().bottom : 0), yLow = Math.max(58 + top0, bot(ui.precise), bot($('radio')), bot(ui.toast.classList.contains('show') ? ui.toast : null)) + 8;
+    const cands = [[rx - w, 58 + top0], [rx - w, yLow], [rx - w, (trainScr ? trainScr.top : H * 0.45) - h - 16], [W * 0.5 - w / 2, 58 + top0], [M + 2, (trainScr ? trainScr.top : H * 0.45) - h - 16], [rx - w, H * 0.36], [M + 2, yLow + 40], [rx - w, H * 0.5], [W * 0.5 - w / 2, yLow]];
     let best = null, bestA = Infinity;
     for (const [x, y] of cands) {
       const R = { l: x, r: x + w, t: Math.max(top0 + 4, y), b: Math.max(top0 + 4, y) + h };
@@ -2646,6 +2648,7 @@
     const lx = Math.round(best.l) + 'px', ly = Math.round(best.t) + 'px';
     if (el.style.left !== lx || el.style.top !== ly) { el.style.left = lx; el.style.top = ly; el.style.right = 'auto'; }
   }
+  let CAB_BOARD = null; const BOARD_GLOW = []; // persegi papan nama stasiun di layar kabin (diisi saat digambar) agar radio/kartu pos tidak menutupinya
   function placeRadio() {
     const el = $('radio'), top0 = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0);
     let y = 54 + top0;
@@ -2655,11 +2658,17 @@
       if (id === 'toast' && !o.classList.contains('show')) continue;
       const r = o.getBoundingClientRect(); if (r.height) y = Math.max(y, r.bottom + 6);
     }
+    const yMin = y; // radio tidak boleh naik menutupi panduan henti / toast
     // bila kereta (yang bisa naik saat kamera mendekat) berada di bawah posisi radio, cari pita kosong: di atas kereta, atau di bawahnya
     if (trainScr && mode === 'play' && viewMode !== 'cab') {
       const h = el.offsetHeight || 40, vh = window.innerHeight, tTop = trainScr.top - 6, tBot = trainScr.bottom + 6;
-      if (y + h > tTop && y < tBot) { const below = tBot; if (below + h < vh - 96) y = below; else if (tTop - h >= 8 + top0) y = Math.max(8 + top0, tTop - h); }
+      if (y + h > tTop && y < tBot) { const below = tBot; if (below + h < vh - 96) y = below; else if (tTop - h >= yMin) y = tTop - h; }
     }
+    // kabin: papan nama stasiun di kiri atas tidak boleh tertutup radio: geser radio ke kanan papan, atau ke bawahnya
+    { let lx = ''; const B = CAB_BOARD; if (viewMode === 'cab' && mode === 'play' && B && performance.now() - B.at < 250) { const w = el.offsetWidth || 300, h = el.offsetHeight || 50, vw = window.innerWidth, lv = $('lever'), rEdge = lv && lv.offsetParent !== null ? lv.getBoundingClientRect().left - 10 : vw - 90, cx = vw / 2;
+        const hit = cx - w / 2 < B.r + 8 && cx + w / 2 > B.l - 8 && y < B.b + 8 && y + h > B.t - 8;
+        if (hit) { if (B.r + 12 + w <= rEdge) lx = Math.round(B.r + 12 + w / 2) + 'px'; else y = Math.max(y, B.b + 8); } }
+      if (el.style.left !== lx) el.style.left = lx; }
     const ty = Math.round(y) + 'px'; if (el.style.top !== ty) el.style.top = ty;
     // geser ke kanan bila bertabrakan dengan chip sasaran di kiri atas
     const gc = $('goalChips'), rr = el.getBoundingClientRect();
@@ -3769,8 +3778,14 @@
     const hitR = (c, q, m) => q && c.x < q.right + m && c.x + bw > q.left - m && c.y < q.bottom + m && c.y + bh > q.top - m;
     const tq = trainScr && viewMode !== 'cab' ? { left: trainScr.x0, right: trainScr.x1, top: trainScr.top, bottom: trainScr.bottom } : null;
     const gq = $('goalChips') && $('goalChips').offsetParent !== null ? $('goalChips').getBoundingClientRect() : null;
-    const free = (c, m) => !hitR(c, tq, m) && !hitR(c, r, 4) && !hitR(c, rq && rq.height ? rq : null, 4) && !hitR(c, gq && gq.height ? gq : null, 4);
-    const best = cands.find((c) => free(c, 6)) || cands.find((c) => free(c, 0)) || cands.find((c) => !hitR(c, tq, 0)) || cands[0];
+    // instrumen yang tidak boleh tertutup gelembung: dasbor kabin, panel kecepatan, strip rute bawah, panduan henti, tuas
+    const lvq = $('lever') && $('lever').offsetParent !== null ? $('lever').getBoundingClientRect() : null;
+    const dq = viewMode === 'cab' && !CAB_FULL ? { left: 0, right: lvq ? lvq.left - 4 : vw * 0.88, top: vh * 0.6, bottom: vh } : null;
+    const iq = ['.hud-gauge', '.hud-bottom', '.precise', '#stopBox'].map((sel) => { const e = document.querySelector(sel); if (!e || e.hidden || e.offsetParent === null) return null; const q = e.getBoundingClientRect(); return q.width && q.height ? q : null; }).filter(Boolean);
+    const instr = (c) => (dq && hitR(c, dq, 0)) || iq.some((q) => hitR(c, q, 2));
+    const free = (c, m) => !hitR(c, tq, m) && !hitR(c, r, 4) && !hitR(c, rq && rq.height ? rq : null, 4) && !hitR(c, gq && gq.height ? gq : null, 4) && !instr(c);
+    cands.push(fit(vw / 2 - bw / 2, (rq ? rq.bottom : 56) + 8), fit(vw * 0.06, vh * 0.32), fit(vw * 0.5, vh * 0.32), fit(lvq ? lvq.left - bw - 12 : vw - bw - 96, vh * 0.3));
+    const best = cands.find((c) => free(c, 6)) || cands.find((c) => free(c, 0)) || cands.find((c) => !hitR(c, tq, 0) && !instr(c)) || cands.find((c) => !hitR(c, tq, 0)) || cands[0];
     bub.style.left = `${best.x}px`; bub.style.top = `${best.y}px`;
   }
 
@@ -4070,7 +4085,7 @@
     const scr = ui.screens.result;
     const go = () => { const cs = getComputedStyle(scr), avail = window.innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12;
       card.style.maxHeight = (window.innerWidth > 640 ? avail : 9999) + 'px';
-      for (let k = 1; k >= 0.6; k -= 0.04) { card.style.setProperty('--rk', k.toFixed(2)); if (card.scrollHeight <= card.clientHeight + 1) break; } };
+      for (let k = 1; k >= 0.84; k -= 0.04) { card.style.setProperty('--rk', k.toFixed(2)); if (card.scrollHeight <= card.clientHeight + 1) break; } }; // huruf tidak diperkecil di bawah 84%: sisanya bisa digulir
     requestAnimationFrame(() => { go(); requestAnimationFrame(go); });
   }
   window.addEventListener('resize', () => { if (mode === 'result') fitResult(); });
@@ -4484,7 +4499,7 @@
     TFX.bursts = TFX.bursts.filter((b) => b.t < 1);
     c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   }
-  const titleMap = { tab: 'missions', focus: null, t: 0, loco: 'argo' };
+  const titleMap = { tab: 'missions', focus: null, t: 0, loco: 'cakra' }; // garasi dibuka dengan Cakra (sudah bisa dipakai), bukan lokomotif terkunci
   function islandPath(c, pts) {
     const n = pts.length, mid = (i) => [(pts[i][0] + pts[(i + 1) % n][0]) / 2, (pts[i][1] + pts[(i + 1) % n][1]) / 2];
     c.beginPath(); const m0 = mid(n - 1); c.moveTo(m0[0], m0[1]);
@@ -4779,7 +4794,7 @@
     $('briefFacts').innerHTML = `
       <dt>Rute</dt><dd>${R.stations.map((s) => titleCase(s.name)).join(' → ')}</dd>
       <dt>Jarak</dt><dd>${(f.x / 1000).toFixed(1).replace('.', ',')} km · ${m.freight ? 'muat di tambang, bongkar di dermaga' : `${stops.length} pemberhentian`}</dd>
-      ${(() => { const d = m.driver || DRIVER; return `<dt>Masinis</dt><dd class="drv"><span class="drvpic">${PORTRAIT(d.initials) || ''}</span>${d.name}</dd>`; })()}<dt>Kereta</dt><dd>${m.freight ? `Cakra + ${m.wagons} gerbong batu bara` : `${m.loco === 'hst2' ? 'Guntur GT 6001' : m.loco === 'hst' ? 'Kilat G1 KN 5001' : m.loco === 'argo' ? 'Agraveda AV 3801' : m.loco === 'steam' ? 'Lokomotif uap Surya 1912' : 'Cakra'} + ${N_COACH} gerbong ${m.loco === 'hst2' || m.loco === 'hst' ? 'bisnis' : m.loco === 'argo' ? 'eksekutif' : m.loco === 'steam' ? 'wisata' : 'penumpang'}${ROUTE.couple ? ' (+ gerbong kopi di Pasar Kopi Liwa)' : ''}`}</dd>
+      ${(() => { const d = m.driver || DRIVER; return `<dt>Masinis</dt><dd class="drv"><span class="drvpic">${PORTRAIT(d.initials) || ''}</span>${d.name}</dd>`; })()}<dt>Kereta</dt><dd>${m.freight ? `Cakra + ${m.wagons} gerbong batu bara` : `${m.loco === 'hst2' ? (m.livery === 'halilintar' ? 'Halilintar HL 9001' : 'Guntur GT 6001') : m.loco === 'hst' ? 'Kilat G1 KN 5001' : m.loco === 'argo' ? 'Agraveda AV 3801' : m.loco === 'steam' ? 'Lokomotif uap Surya 1912' : 'Cakra'} + ${N_COACH} gerbong ${m.loco === 'hst2' || m.loco === 'hst' ? 'bisnis' : m.loco === 'argo' ? 'eksekutif' : m.loco === 'steam' ? 'wisata' : 'penumpang'}${ROUTE.couple ? ' (+ gerbong kopi di Pasar Kopi Liwa)' : ''}`}</dd>
       <dt>Berangkat</dt><dd>${fmtClock(0)}, ${m.weather}</dd>
       <dt>Jadwal</dt><dd>${stops.map((s) => `${titleCase(s.name)} ${fmtClock(s.sched)}`).join(' · ')}</dd>${m.free ? '<dt>Mode</dt><dd>Santai · tanpa kejadian acak · tidak mengubah bintang & karier</dd>' : ''}<dt${m.free ? ' hidden' : ''}>Lintas</dt><dd${m.free ? ' hidden' : ''}>Kepercayaan ${trustNow()}% · ${trustBest(m.id) ? `nilai terbaikmu di misi ini ${trustBest(m.id)}` : 'misi ini belum menyumbang'}</dd>${m.tutorial || m.free || m.id === '1-1' ? '' : `<dt>Medali</dt><dd class="bmed">${MEDALS.map((q) => `<span title="${q.name}: ${q.tip}">${q.icon}</span>`).join(' ')} <small>+ kejadian acak</small></dd>`}${m.daily ? `<dt>Kondisi hari ini</dt><dd>${m.daily.mods.join(' · ')}</dd>` : ''}`;
     { // sampul misi: ilustrasi adegan + peta rute mini dengan jam tiap stasiun
@@ -5879,7 +5894,7 @@
         // jalur ganda: pohon di kanan bergeser ke luar jalur 2/3 (tidak tumbuh di antara rel, sama seperti tampilan luar)
         const o = (side > 0 && ROUTE.rival ? 23 + hash(i * 2.1) * 16 : side * (8 + hash(i * 2.1) * 26)) + (side > 0 && DBc ? dblO3(wd) : 0) + (side > 0 && ROUTE.meet ? 10 * meetK(wd) : 0); // persilangan: pohon kanan tidak tumbuh di jalur 2
         if (nearStation(wd) && side < 0 && Math.abs(o) < 22) continue;
-        if (side < 0 && ROUTE.stations.some((g) => (g.grand || g.grandJ || g.heri || g.bening || g.modern) && wd > g.x - 140 && wd < g.x + 45)) continue;
+        if (side < 0 && ROUTE.stations.some((g) => (g.grand || g.grandJ || g.shed || g.heri || g.bening || g.modern) && wd > g.x - 140 && wd < g.x + (g.shed ? 90 : 45))) continue;
         if (ROUTE.yard && (ROUTE.yard.rev ? wd - ROUTE.yard.at > -250 && wd - ROUTE.yard.at < 240 : wd > -230 && wd < 250) && Math.abs(o) < 34) continue; // area depo: jalur simpan & gedung dipo, tanpa pohon // halaman terminal megah terbuka (tidak tertutup pohon)
         if (inBrW(wd, 12)) continue;
         if (side > 0 && ROUTE.rival && ROUTE.tunnel && wd > ROUTE.tunnel.from - 30 && wd < ROUTE.tunnel.to + 20) continue; // jalan raya: pohon kanan tumbuh di luar trotoar (jalur hijau), bukan di aspal; tidak menutupi mulut terowongan jalan
@@ -6052,6 +6067,57 @@
             const fz = Math.max(6, Math.min(40, Math.round(Math.abs(n1.x - n0.x) / 9))); c.font = `900 ${fz}px "Cinzel", "Big Shoulders Display", serif`; c.translate((n0.x + n1.x) / 2, (n0.y + n1.y) / 2); c.transform(1, (n1.y - n0.y) / (n1.x - n0.x), 0, 1, 0, 0); c.fillText(s.name, 0, 0); c.restore(); }
           if (kL > 0.05) { const f0 = W3(gb, O, 8); if (f0) { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(f0.x, f0.y, 0, f0.x, f0.y, 14 * f0.k); g.addColorStop(0, `rgba(255,214,150,${(0.22 * kL).toFixed(3)})`); g.addColorStop(1, 'rgba(255,214,150,0)'); c.fillStyle = g; c.fillRect(f0.x - 14 * f0.k, f0.y - 14 * f0.k, 28 * f0.k, 28 * f0.k); c.restore(); } }
         });
+      } else if (s.shed) { // hanggar stasiun klasik (acuan video intro Argo Senja): dinding bata berarkade di kedua sisi, atap rangka baja melengkung
+        // berskylight kaca di puncak, lampu gantung, dan layar kaca kipas setengah lingkaran di mulut hanggar
+        const sA = s.x - 104, sB = s.x + 72, oL = -12.5, oR = 10.5, oc = (oL + oR) / 2, rw = (oR - oL) / 2, hs = 7.6, hr = 6.2, NA = 14, BAY = 8;
+        const brick = dk(mix('#8a4a32', '#a85d3e', p)), brickD = dk(mix('#6e3a27', '#874a31', p)), stoneT = dk(mix('#c9b48e', '#e2cfa8', p)), steel = dk('#3a3531'), steelL = dk('#57504a');
+        const glow = kL > 0.05 ? mix('#3a3a44', '#ffcf86', clamp(kL * 1.1, 0, 1)) : mix('#e8c48a', '#fff0cf', 0.4); // jendela arkade: cahaya senja dari luar
+        const sky = kL > 0.3 ? `rgba(255,214,150,${(0.25 + 0.2 * kL).toFixed(3)})` : 'rgba(255,240,214,0.82)';
+        const PL = (pts, col) => { if (pts.some((t) => !t)) return; c.fillStyle = col; c.beginPath(); pts.forEach((t, k) => (k ? c.lineTo(t.x, t.y) : c.moveTo(t.x, t.y))); c.closePath(); c.fill(); };
+        const LN = (pts, col, w) => { if (pts.some((t) => !t)) return; c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach((t, k) => (k ? c.lineTo(t.x, t.y) : c.moveTo(t.x, t.y))); c.stroke(); };
+        const ang = (k) => Math.PI * k / NA, rp = (d, an, r = 0) => W3(d, oc - Math.cos(an) * (rw - r), hs + Math.sin(an) * (hr - r * 0.7));
+        for (let m = sA; m < sB; m += BAY) { const e = Math.min(sB, m + BAY), d1 = Math.max(1.3, m - x0), d2 = e - x0; if (d2 < 1.4 || d1 > FAR) continue;
+          add(d2, () => {
+            if (e > s.x + PLAT_TO) { const f1 = Math.max(d1, s.x + PLAT_TO - x0), fl = dk(mix('#8e8578', '#a79e90', p)); if (d2 > f1) for (const [o0, o1] of [[oL, -2.3], [1.7, 3.4], [7.2, oR]]) quad(W3(f1, o0, 0.05), W3(d2, o0, 0.05), W3(d2, o1, 0.05), W3(f1, o1, 0.05), fl); } // lantai beton hanggar di luar ujung peron
+            // dinding bata kiri & kanan dengan lengkung arkade berkaca hangat, pilaster, lis batu, jendela atas berbusur
+            for (const o of [oL, oR]) {
+              quad(W3(d1, o, 1), W3(d2, o, 1), W3(d2, o, hs), W3(d1, o, hs), brick);
+              const dm = (m + e) / 2 - x0, wo = 2.6, arc = (h0, hsp, r) => { const pts = [W3(dm - r, o, h0)]; for (let k = 0; k <= 10; k++) { const an = Math.PI - Math.PI * k / 10; pts.push(W3(dm + Math.cos(an) * r, o, hsp + Math.sin(an) * r)); } pts.push(W3(dm + r, o, h0)); return pts; };
+              if (dm > 1.4) { const A1 = arc(1.4, 4.4, wo); PL(A1, glow); LN(A1.slice(1, -1), stoneT, Math.max(1, 0.12 * (W3(dm, o, 5) || { k: 3 }).k));
+                const kk = (W3(dm, o, 5) || { k: 0 }).k; if (kk > 2.5) { LN([W3(dm, o, 1.4), W3(dm, o, 4.4 + wo)], 'rgba(60,40,30,0.55)', 1); LN([W3(dm - wo, o, 4.4), W3(dm + wo, o, 4.4)], 'rgba(60,40,30,0.55)', 1); LN([W3(dm - wo, o, 3.4), W3(dm + wo, o, 3.4)], 'rgba(60,40,30,0.4)', 1); }
+              }
+              const pk = m - x0; if (pk > 1.4) { const pw = 0.6 * Math.sign(oc - o); quad(W3(pk - 0.6, o + pw, 1), W3(pk + 0.6, o + pw, 1), W3(pk + 0.6, o + pw, hs + 0.3), W3(pk - 0.6, o + pw, hs + 0.3), brickD); }
+              quad(W3(d1, o + 0.3 * Math.sign(oc - o), hs - 0.35), W3(d2, o + 0.3 * Math.sign(oc - o), hs - 0.35), W3(d2, o + 0.3 * Math.sign(oc - o), hs + 0.15), W3(d1, o + 0.3 * Math.sign(oc - o), hs + 0.15), stoneT);
+            }
+            // atap melengkung: panel seng gelap di bahu, kaca skylight terang di puncak
+            for (let k = 0; k < NA; k++) { const a0 = ang(k), a1 = ang(k + 1), gl = k >= 4 && k < NA - 4;
+              quad(rp(d1, a0), rp(d1, a1), rp(d2, a1), rp(d2, a0), gl ? sky : (k % 2 ? steel : steelL)); }
+            const kk = (rp((d1 + d2) / 2, Math.PI / 2) || { k: 0 }).k;
+            if (kk > 1.2) { c.strokeStyle = 'rgba(40,34,30,0.55)'; c.lineWidth = 1; c.beginPath(); for (let k = 4; k <= NA - 4; k++) { const q0 = rp(d1, ang(k)), q1 = rp(d2, ang(k)); if (q0 && q1) { c.moveTo(q0.x, q0.y); c.lineTo(q1.x, q1.y); } } c.stroke(); } // gording & sekat kaca
+            // rusuk rangka baja melengkung (dua lengkung + kisi zig-zag) di tiap pilaster
+            const dr = m - x0; if (dr > 1.4) { const o1 = [], i1 = []; for (let k = 0; k <= NA; k++) { o1.push(rp(dr, ang(k))); i1.push(rp(dr, ang(k), 0.7)); }
+              const kr = (W3(dr, oc, hs) || { k: 1 }).k; LN(o1, '#2a2522', Math.max(1.5, 0.22 * kr)); LN(i1, '#2a2522', Math.max(1, 0.14 * kr));
+              if (kr > 1.5) { const zz = []; for (let k = 0; k <= NA * 2; k++) { const an = Math.PI * k / (NA * 2); zz.push(k % 2 ? rp(dr, an, 0.7) : rp(dr, an)); } LN(zz, 'rgba(42,37,34,0.85)', Math.max(1, 0.07 * kr)); }
+              // lampu gantung bulat di kiri-kanan rusuk
+              for (const an of [0.62, Math.PI - 0.62]) { const t0 = rp(dr, an, 0.7), bx = W3(dr, oc - Math.cos(an) * (rw - 1.5), 6.4); if (!t0 || !bx) continue; LN([t0, bx], 'rgba(30,26,24,0.8)', 1);
+                const r = Math.max(1.2, 0.32 * bx.k); c.fillStyle = kL > 0.05 ? '#fff0c8' : '#f3e6c6'; c.beginPath(); c.arc(bx.x, bx.y, r, 0, 7); c.fill();
+                if (kL > 0.05) { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(bx.x, bx.y, 0, bx.x, bx.y, r * 6); g.addColorStop(0, `rgba(255,214,150,${(0.45 * kL).toFixed(3)})`); g.addColorStop(1, 'rgba(255,214,150,0)'); c.fillStyle = g; c.fillRect(bx.x - r * 6, bx.y - r * 6, r * 12, r * 12); c.restore(); } } }
+          });
+        }
+        // mulut hanggar di depan: balok lengkung bata & layar kaca kipas (setengah lingkaran berjari-jari) di atas ruang bebas kereta
+        { const dE = sB - x0; if (dE > 1.4 && dE < FAR) add(dE + 0.5, () => {
+          const fan = [], bh = 6.2; for (let k = 0; k <= NA; k++) fan.push(rp(dE, ang(k)));
+          const base0 = W3(dE, oL, bh), base1 = W3(dE, oR, bh); if (fan.some((t) => !t) || !base0 || !base1) return;
+          const yb = (an) => { const q = rp(dE, an); return q; };
+          PL([base0].concat(fan.filter((t, k) => true)).concat([base1]), kL > 0.3 ? `rgba(255,214,150,${(0.2 + 0.25 * kL).toFixed(3)})` : 'rgba(255,236,200,0.55)');
+          const ck = W3(dE, oc, bh), kr = (ck || { k: 1 }).k; c.strokeStyle = '#2a2522'; c.lineWidth = Math.max(1, 0.1 * kr); c.beginPath();
+          for (let k = 1; k < 12; k++) { const an = Math.PI * k / 12, q = rp(dE, an); if (ck && q) { c.moveTo(ck.x, ck.y); c.lineTo(q.x, q.y); } }
+          for (const r of [0.45, 0.75]) { let f = true; for (let k = 0; k <= 16; k++) { const an = Math.PI * k / 16, q = W3(dE, oc - Math.cos(an) * rw * r, bh + Math.sin(an) * (hs + hr - bh) * r); if (q) { f ? c.moveTo(q.x, q.y) : c.lineTo(q.x, q.y); f = false; } } }
+          c.stroke();
+          LN([base0, base1], '#2a2522', Math.max(1.5, 0.3 * kr)); LN(fan, brickD, Math.max(2, 0.55 * kr)); LN(fan, stoneT, Math.max(1, 0.15 * kr));
+          for (const o of [oL, oR]) quad(W3(dE, o - 1.4 * Math.sign(oc - o), 1), W3(dE, o + 0.8 * Math.sign(oc - o), 1), W3(dE, o + 0.8 * Math.sign(oc - o), hs + 0.5), W3(dE, o - 1.4 * Math.sign(oc - o), hs + 0.5), brickD); // pilar bata di mulut
+          const n0 = W3(dE, oc - 5.5, bh - 0.7), n1 = W3(dE, oc + 5.5, bh - 0.7); if (n0 && n1 && Math.abs(n1.x - n0.x) > 28) { c.save(); c.fillStyle = '#2a2522'; c.fillRect(n0.x, n0.y - Math.abs(n1.x - n0.x) * 0.07, n1.x - n0.x, Math.abs(n1.x - n0.x) * 0.14); c.fillStyle = kL > 0.3 ? '#ffe2a0' : '#e0b247'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 ${Math.max(6, Math.min(34, Math.round(Math.abs(n1.x - n0.x) / 10)))}px "Cinzel", "Big Shoulders Display", serif`; c.fillText(s.name, (n0.x + n1.x) / 2, n0.y); c.restore(); }
+        }); }
       } else if (s.grandJ) { // terminal Jawa-modern Sukamaju: sayap kaca berkisi kayu beratap pelana landai, aula beratap tumpang tiga tingkat bermustaka emas
         const gb = s.x - 46 - x0;
         add(gb + 36, () => {
@@ -6295,7 +6361,7 @@
       }
       // keramaian penumpang di peron kiri setiap stasiun (berdiri berkelompok, berkoper, berjalan)
       if (!MIS.freight) { const dB = s.x + 13 - x0, bL = !s.futur && dB > 1 ? W3(dB, -7.3, 4.6) : null, bR = bL ? W3(dB, -2.5, 3.0) : null; // papan nama: penumpang yang menutupinya di layar tidak digambar
-        for (const pp of stationCrowd(s, pass)) { const d = pp.cx - x0; if (d < 2.2 || d > Math.min(FAR, 90)) continue; const o = -2.95 - pp.z * 4.7;
+        for (const pp of stationCrowd(s, pass)) { const d = pp.cx - x0; if (d < 7 || d > Math.min(FAR, 90)) continue; const o = -2.95 - pp.z * 4.7; // terlalu dekat kamera: tampak raksasa & menutupi panel kecepatan, tidak digambar
         add(d, () => { const q = W3(d, o, 1); if (!q || q.k <= 1.2) return; if (bL && bR && d < dB + 0.5) { const w = 0.45 * q.k; if (q.x + w > bL.x && q.x - w < bR.x && q.y - 1.95 * q.k < bR.y) return; } crowdPax(c, q.x, q.y, q.k * 1.0, pp); }); } }
       // papan nama stasiun modern 3D (sama dengan tampilan samping): muka, sisi tebal menghadap rel, sisi atas, dua tiang pipa
       if (!s.futur) add(s.x + 13 - x0, () => {
@@ -6303,7 +6369,10 @@
         if (!l || !r || !lb || !rb) return;
         const pl = W3(d + 0.11, -6.4, 1), pr = W3(d + 0.11, -3.4, 1), plT = W3(d + 0.11, -6.4, 3.1), prT = W3(d + 0.11, -3.4, 3.1);
         if (pl && pr && plT && prT) { boardPost(c, pl.x, plT.y, pl.y, Math.max(1.2, 0.14 * pl.k), night); boardPost(c, pr.x, prT.y, pr.y, Math.max(1.2, 0.14 * pr.k), night); }
-        stationBoard(c, l.x, l.y, r.x, lb.y, s.name, s.elev, { night, side: [r, W3(D2, -2.7, 4.4), W3(D2, -2.7, 3.1), rb], top: [l, r, W3(D2, -2.7, 4.4), W3(D2, -7.1, 4.4)] });
+        if (r.x > 0 && l.x < W && lb.y > 0 && l.y < H && r.x - l.x > 40) CAB_BOARD = { l: l.x, r: r.x, t: l.y, b: lb.y, at: performance.now() };
+        const bo = { night, side: [r, W3(D2, -2.7, 4.4), W3(D2, -2.7, 3.1), rb], top: [l, r, W3(D2, -2.7, 4.4), W3(D2, -7.1, 4.4)] };
+        stationBoard(c, l.x, l.y, r.x, lb.y, s.name, s.elev, bo);
+        if (r.x - l.x > 30) BOARD_GLOW.push([l.x, l.y, r.x, lb.y, s.name, s.elev, bo]); // malam/berkabut: digambar ulang setelah efek warna agar tetap terang (papan menyala dari dalam)
       });
       // marka henti
       if (!pass) add(s.x - x0, () => {
@@ -6428,7 +6497,7 @@
       // jendela berbingkai yang memantulkan langit, pintu, sambungan bordes berlipat, bogie & roda, peralatan bawah & AC atap,
       // muka ujung dengan pintu bordes, lampu ekor & alat perangkai; diterangi lampu sorot depo & matahari
       const LVm = (ROUTE.meet && ROUTE.meet.liv) || {};
-      const LIV = { meet: { body: LVm.body || '#ece4d2', s1: LVm.band || '#7e1d2a', s2: LVm.stripe || '#f2c94c', roof: '#b9b3a8', win: '#1d2228', nose: LVm.cab || '#8e2230' }, argo: { body: '#f1efeb', s1: '#e0702a', s2: '#a63a8a', roof: '#c3c7cc', win: '#1d242c', nose: '#e8873a' }, cakra: { body: '#eef1f3', s1: '#1f6f6d', s2: '#f2a516', roof: '#bfc6cc', win: '#1a2228', nose: '#1f6f6d' } };
+      const LIV = { meet: { body: LVm.body || '#ece4d2', s1: LVm.band || '#7e1d2a', s2: LVm.stripe || '#f2c94c', roof: '#b9b3a8', win: '#1d2228', nose: LVm.cab || '#8e2230' }, argo: { body: '#ece6da', s1: '#64309a', s2: '#e6b84c', roof: '#c9c3b8', win: '#1d242c', nose: '#64309a' }, cakra: { body: '#eef1f3', s1: '#1f6f6d', s2: '#f2a516', roof: '#bfc6cc', win: '#1a2228', nose: '#1f6f6d' } };
       const PROF = [[1.38, 0.95], [1.45, 1.25], [1.45, 3.05], [1.41, 3.55], [1.3, 3.86], [1.08, 4.06], [0.7, 4.18], [0.25, 4.22]]; // [lateral dari sumbu, tinggi]
       const neoLoco = (pk) => LOCO_SHAPE === 'neo' && ((pk.loco === 'meet' && !!ROUTE.meet && !!ROUTE.meet.cakra) || pk.loco === 'cakra'); // lokomotif berupa Cakra NEO (moncong aerodinamis)
       const neoPalOf = (pk) => NEO_PAL[pk.loco === 'meet' ? (ROUTE.meet.pal || 'merah') : NEO_PAL_DEF];
@@ -7498,6 +7567,7 @@
     if (HSTCAB && !inTun && !night && !storm) drawHstLight(c, { hy, p, pan, st, sun: sunPos(Vs) });
     if (!inTun && !night && !storm) drawFlare(c, sunPos(Vs), HSTCAB ? 0.8 : 0.85, st.v, x0, hy);
     applyGrade(c, { gy: hy + EH * f / 40, ppm: f / 40, tf: inTun ? 1 : 0, cab: true, night, storm, sun: SUN });
+    if (BOARD_GLOW.length) { const fgB = fogAt(x0 + 40); if (night || fgB > 0.2 || storm) { c.save(); c.globalAlpha = night ? 0.88 : 0.72; for (const a of BOARD_GLOW) stationBoard(c, a[0], a[1], a[2], a[3], a[4], a[5], { ...a[6], night: true }); c.restore(); } BOARD_GLOW.length = 0; }
     cabZoomBlur(c, cx - Math.tan(clamp(CAB_LOOK, -1.2, 1.2)) * f, hy, inTun || !MBLUR.on ? 0 : Math.min(1.25, 0.5 * fov2 + 0.3 * smooth(200, 300, st.v * 3.6)) * Math.max(0, 1 - Math.abs(CAB_LOOK) / 0.55)); // pusat kabur = titik hilang arah laju (bergeser saat menoleh) // kabur gerak radial benda dekat di tepi pandangan
     // ---- kabin: kaca depan, pilar, dasbor ----
     if (CAB_FULL) { // layar penuh: tanpa wiper, bingkai & dasbor; saat hujan tetap ada tetes di kaca yang terdorong angin ke atas & ke samping
@@ -8541,14 +8611,15 @@
     // penanda struktur di depan (jembatan/terowongan/kabut) diproyeksikan ke rel
     for (const it of haliAhead(st.x)) { if (it.d < 30 || it.d > 1600 || !['bridge', 'tunnel', 'fog', 'neutral'].includes(it.kind)) continue; tag(W3(it.d, -2.6, 9.5), `${it.icon} ${it.kind === 'bridge' ? 'JEMBATAN' : it.kind === 'tunnel' ? 'TEROWONGAN' : it.kind === 'fog' ? 'KABUT' : 'NETRAL'}`, `${Math.round(it.d)} m`, it.rgb, -W * 0.1 * clamp(it.d / 400, 0, 1)); }
     // strip "DI DEPAN": hal yang akan dilalui berikutnya, berurutan dengan jaraknya
-    { const items = haliAhead(st.x).slice(0, 4), cw = W * 0.16, gap = W * 0.008, tw = items.length * cw + (items.length - 1) * gap, sx0 = W / 2 - tw / 2, sy = H * 0.085, sh = H * 0.05;
+    const hudTopB = (() => { const ht = document.querySelector('.hud-top'); const r = ht ? ht.getBoundingClientRect() : null; return r && r.height ? r.bottom : H * 0.12; })(); // strip di bawah bilah tombol atas, tidak bertumpuk
+    { const items = haliAhead(st.x).slice(0, 4), cw = W * 0.11, gap = W * 0.006, tw = items.length * cw + (items.length - 1) * gap, sx0 = W / 2 - tw / 2, sy = Math.max(H * 0.085, hudTopB + H * 0.035), sh = H * 0.05;
       c.font = FONT(900, H * 0.019); c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = `rgba(${WHT},0.55)`; if (items.length) c.fillText('DI DEPAN', W / 2, sy - H * 0.008);
       items.forEach((it, i) => { const x = sx0 + i * (cw + gap); c.fillStyle = `rgba(${it.rgb},0.12)`; roundRect(c, x, sy, cw, sh, 5); c.fill(); c.strokeStyle = `rgba(${it.rgb},0.7)`; c.lineWidth = 1; c.stroke();
         c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = `rgb(${it.rgb})`; c.font = FONT(900, H * 0.026); c.fillText(it.icon, x + 6, sy + sh / 2);
         c.font = FONT(900, H * 0.019); c.fillText(it.label, x + 6 + H * 0.03, sy + sh * 0.32, cw - H * 0.04); c.fillStyle = `rgba(${WHT},0.85)`; c.font = FONT(800, H * 0.019);
         c.fillText(it.d < 1 ? 'SEKARANG' : it.d >= 1000 ? `${(it.d / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(it.d)} m`, x + 6 + H * 0.03, sy + sh * 0.72, cw - H * 0.04); }); }
     // bingkai pandang AR: sudut pembidik tipis & label sistem
-    c.strokeStyle = `rgba(${RED},0.45)`; c.lineWidth = 1.5; const bx0 = W * 0.33, bx1 = W * 0.67, by0 = H * 0.2, by1 = H * 0.52, k = W * 0.025;
+    c.strokeStyle = `rgba(${RED},0.45)`; c.lineWidth = 1.5; const bx0 = W * 0.33, bx1 = W * 0.67, by0 = Math.max(H * 0.2, hudTopB + H * 0.035 + H * 0.05 + H * 0.06), by1 = Math.max(H * 0.52, by0 + H * 0.25), k = W * 0.025;
     c.beginPath(); for (const [x, y, sx, sy] of [[bx0, by0, 1, 1], [bx1, by0, -1, 1], [bx0, by1, 1, -1], [bx1, by1, -1, -1]]) { c.moveTo(x + sx * k, y); c.lineTo(x, y); c.lineTo(x, y + sy * k); } c.stroke();
     c.font = FONT(800, H * 0.02); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = `rgba(${RED},0.75)`; c.fillText('HALILINTAR · AR-DRIVE', bx0, by0 - 5);
     c.textAlign = 'right'; c.fillStyle = `rgba(${WHT},0.7)`; c.fillText(`μ ${(0.24 - 0.15 * wetA + 0.015 * wetA * Math.sin(tt * 0.7)).toFixed(2)} · ${wetA > 0.7 ? 'REL BASAH' : wetA > 0.15 ? 'REL MENGERING' : 'REL KERING'}`, bx1, by0 - 5);
@@ -10948,7 +11019,7 @@
   const nearUnderpass = (x, d) => (ROUTE.underpasses || []).some((u) => Math.abs(x - u.x) < d);
   const nearCrossing = (x, d) => ROUTE.crossings.some((cr) => Math.abs(x - cr.x) < d) || (ROUTE.underpasses || []).some((u) => Math.abs(x - u.x) < d);
   const nearTunnel = (x) => !!ROUTE.tunnel && x > ROUTE.tunnel.from - 75 && x < ROUTE.tunnel.to + 75;
-  function nearStation(x) { return allStations().some((s) => x > s.x - 95 && x < s.x + 25); }
+  function nearStation(x) { return allStations().some((s) => x > s.x - 95 && x < s.x + (s.shed ? 80 : 25)); }
 
   // ---------- pohon detail: kelapa, pisang, pohon rindang (cahaya dari kanan-atas) ----------
   // pepohonan campuran dataran tinggi (misi bersawah di Sumatra): pohon rindang, cemara gunung, flamboyan berbunga, rumpun bambu, kelapa, pisang
@@ -12308,7 +12379,7 @@
   }
   function stationCrowd(s, pass) {
     const key = s.name + s.x; let L = HERI_CROWD[key];
-    if (!L) { L = HERI_CROWD[key] = []; const big = s.grand || s.grandJ || s.modern || s.heri || s.bening, N = (pass ? 22 : big ? 44 : 32) + (s.travelers || s.traders ? 8 : 0); let k = 0, cl = 0;
+    if (!L) { L = HERI_CROWD[key] = []; const big = s.grand || s.grandJ || s.shed || s.modern || s.heri || s.bening, N = (pass ? 22 : big ? 44 : 32) + (s.travelers || s.traders ? 8 : 0); let k = 0, cl = 0;
       const mk = (seed, x0, z, walk, dir) => { const r = hash(seed * 1.9), kind = r < 0.1 ? 'elder' : r < 0.3 ? 'hijab' : r < 0.44 ? 'backpack' : r < 0.53 ? 'child' : (s.traders || s.travelers) && r < 0.68 ? 'trader' : 'adult';
         const bag = kind !== 'child' && kind !== 'trader' && hash(seed + 7.7) < (s.travelers ? 0.38 : 0.2);
         return { role: 'deco', state: 'wait', kind, seed, x0, z, walk, v: (0.45 + hash(seed + 4.1) * 0.5) * (hash(seed + 5.3) < 0.5 ? -1 : 1), bag, bagC: ['#2f3a4a', '#7a2f3a', '#3e5a4a', '#5a4632', '#2a2a30'][Math.floor(hash(seed + 8.8) * 5)],
@@ -12512,6 +12583,57 @@
     // --- cahaya: hangat di sisi matahari / sorot lampu ke atas saat petang
     if (kL < 0.6 && !V.storm) { const g = c.createLinearGradient(px(-38), 0, px(38), 0); g.addColorStop(sunR ? 0 : 1, `rgba(${T.shade},0.16)`); g.addColorStop(sunR ? 1 : 0, `rgba(${T.sun},0.14)`); c.fillStyle = g; c.fillRect(px(-38), py(28), 76 * ppm, 28 * ppm); }
     if (kL > 0.05) { c.save(); c.globalCompositeOperation = 'lighter'; for (const m of [-11, -5.5, 0, 5.5, 11]) { const g = c.createLinearGradient(0, py(0.8), 0, py(15)); g.addColorStop(0, `rgba(255,206,140,${(0.3 * kL).toFixed(3)})`); g.addColorStop(1, 'rgba(255,206,140,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(px(m - 0.4), py(0.8)); c.lineTo(px(m + 0.4), py(0.8)); c.lineTo(px(m + 2), py(15)); c.lineTo(px(m - 2), py(15)); c.closePath(); c.fill(); } c.restore(); }
+    c.restore();
+  }
+  // ---------- hanggar stasiun klasik (acuan video intro Argo Senja): dinding bata berarkade lengkung bercahaya, jendela atas berbusur,
+  // atap rangka baja melengkung dengan skylight kaca di puncak (terlihat dari dalam, menjorok ke arah penonton), lampu gantung & berkas cahaya senja ----------
+  function shedStation(V, s) {
+    const { c, ppm, gy, X } = V, by = gy - 1.0 * ppm, py = (m) => by - m * ppm;
+    const kL = V.night ? 1 : MIS.dayCycle ? smooth(0.36, 0.12, V.p) : V.lit ? 0.8 : 0, dk = (col, k = 0.5) => mix(col, '#2a2638', k * kL);
+    const A = s.x - 104, B = s.x + 72, xa = X(A), xb = X(B); if (xb < -40 || xa > W + 40) return;
+    const brick = dk('#9a5638'), brickD = dk('#74402a'), stone = dk('#d9c49c'), steel = dk('#3b3531', 0.3), BAY = 8, HS = 12.4, cxV = W / 2;
+    const glow = kL > 0.05 ? mix('#3a3a44', '#ffcf86', clamp(kL * 1.1, 0, 1)) : '#f4d49a';
+    c.save();
+    // dinding bata belakang + tekstur nat
+    const bg = c.createLinearGradient(0, py(HS), 0, by); bg.addColorStop(0, dk('#7e4530')); bg.addColorStop(1, brick); c.fillStyle = bg; c.fillRect(xa, py(HS), xb - xa, HS * ppm);
+    if (ppm > 6) { c.strokeStyle = 'rgba(60,30,20,0.18)'; c.lineWidth = 1; c.beginPath(); for (let h = 0.3; h < HS; h += 0.3) { c.moveTo(xa, py(h)); c.lineTo(xb, py(h)); } c.stroke(); }
+    // arkade: lengkung tinggi berkaca hangat di antara pilaster, jendela atas berbusur
+    const archP = (x0, x1, h0, hsp) => { const r = (x1 - x0) / 2; c.beginPath(); c.moveTo(x0, py(h0)); c.lineTo(x0, py(hsp)); c.arc((x0 + x1) / 2, py(hsp), r, Math.PI, 0); c.lineTo(x1, py(h0)); c.closePath(); };
+    for (let m = A; m < B; m += BAY) { const x0 = X(m), x1 = X(Math.min(B, m + BAY)); if (x1 < -20 || x0 > W + 20) continue; const w = x1 - x0;
+      const g = c.createLinearGradient(0, py(8.6), 0, py(0.3)); g.addColorStop(0, glow); g.addColorStop(1, kL > 0.05 ? mix('#2a2a33', '#e0a860', kL * 0.8) : '#d9a868');
+      archP(x0 + w * 0.18, x1 - w * 0.18, 0.3, 5.6); c.fillStyle = g; c.fill(); c.strokeStyle = stone; c.lineWidth = Math.max(1, 0.22 * ppm); c.stroke();
+      if (ppm > 5) { c.strokeStyle = 'rgba(70,46,32,0.6)'; c.lineWidth = Math.max(1, 0.05 * ppm); c.beginPath(); for (const f of [0.38, 0.5, 0.62]) { c.moveTo(x0 + w * f, py(0.3)); c.lineTo(x0 + w * f, py(5.6 + 2.5)); } for (const h of [2.2, 4.0, 5.6]) { c.moveTo(x0 + w * 0.18, py(h)); c.lineTo(x1 - w * 0.18, py(h)); } c.stroke(); }
+      archP(x0 + w * 0.32, x1 - w * 0.32, 9.6, 10.6); c.fillStyle = glow; c.fill(); c.strokeStyle = stone; c.lineWidth = Math.max(1, 0.12 * ppm); c.stroke();
+      c.fillStyle = brickD; c.fillRect(x0 - 0.45 * ppm, py(HS), 0.9 * ppm, HS * ppm); // pilaster
+      c.fillStyle = stone; c.fillRect(x0 - 0.6 * ppm, py(0.6), 1.2 * ppm, 0.6 * ppm); }
+    c.fillStyle = stone; c.fillRect(xa, py(9.2), xb - xa, 0.4 * ppm); c.fillRect(xa, py(HS + 0.2), xb - xa, 0.5 * ppm); // lis batu & kornis
+    // atap melengkung: rusuk baja dari kornis naik melengkung ke arah penonton (perspektif dari dalam hanggar)
+    const rib = (m, t) => { const x = X(m), dx = (x - cxV) * 0.55; const u = 1 - t; return [u * u * x + 2 * u * t * (x + dx * 0.1) + t * t * (x + dx), u * u * py(HS) + 2 * u * t * py(HS + 6) + t * t * (py(HS + 7) - 6 * ppm)]; };
+    const ms = []; for (let m = A; m <= B + 0.01; m += BAY) ms.push(Math.min(m, B));
+    const band = (m0, m1, t0, t1, col) => { c.fillStyle = col; c.beginPath(); for (let k = 0; k <= 6; k++) { const q = rib(m0, t0 + (t1 - t0) * k / 6); k ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); } for (let k = 6; k >= 0; k--) { const q = rib(m1, t0 + (t1 - t0) * k / 6); c.lineTo(q[0], q[1]); } c.closePath(); c.fill(); };
+    const skyC = kL > 0.3 ? `rgba(255,214,150,${(0.3 + 0.3 * kL).toFixed(3)})` : '#fff1d6';
+    for (let i = 0; i < ms.length - 1; i++) { band(ms[i], ms[i + 1], 0, 0.3, dk('#6a5a4e', 0.3)); band(ms[i], ms[i + 1], 0.3, 0.8, skyC); band(ms[i], ms[i + 1], 0.8, 1.02, dk('#6a5a4e', 0.3)); }
+    c.strokeStyle = 'rgba(40,34,30,0.5)'; c.lineWidth = 1; c.beginPath(); // gording & sekat kaca
+    for (const t of [0.15, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) for (let i = 0; i < ms.length - 1; i++) { const q0 = rib(ms[i], t), q1 = rib(ms[i + 1], t); c.moveTo(q0[0], q0[1]); c.lineTo(q1[0], q1[1]); }
+    for (let i = 0; i < ms.length - 1; i++) for (let f = 0.25; f < 1; f += 0.25) { const m = ms[i] + (ms[i + 1] - ms[i]) * f, q0 = rib(m, 0.3); c.moveTo(q0[0], q0[1]); for (let k = 1; k <= 4; k++) { const q = rib(m, 0.3 + 0.5 * k / 4); c.lineTo(q[0], q[1]); } }
+    c.stroke();
+    // berkas cahaya senja menembus skylight
+    if (kL < 0.5) { c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 1; i < ms.length - 1; i += 2) { const q = rib(ms[i] + BAY / 2, 0.6), x2 = X(ms[i] + BAY / 2) - 6 * ppm; const g = c.createLinearGradient(q[0], q[1], x2, by); g.addColorStop(0, `rgba(255,214,150,${(0.16 * (1 - kL * 2)).toFixed(3)})`); g.addColorStop(1, 'rgba(255,214,150,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(q[0] - 1.2 * ppm, q[1]); c.lineTo(q[0] + 1.2 * ppm, q[1]); c.lineTo(x2 + 2.6 * ppm, by); c.lineTo(x2 - 2.6 * ppm, by); c.closePath(); c.fill(); } c.restore(); }
+    // rusuk rangka kisi (dua lengkung + zig-zag) & lampu gantung
+    for (const m of ms) { const end = m === ms[0] || m === ms[ms.length - 1];
+      c.strokeStyle = '#2a2522'; c.lineWidth = Math.max(1.5, (end ? 0.5 : 0.28) * ppm); c.beginPath(); for (let k = 0; k <= 12; k++) { const q = rib(m, k / 12); k ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); } c.stroke();
+      c.lineWidth = Math.max(1, 0.16 * ppm); c.beginPath(); for (let k = 0; k <= 12; k++) { const q = rib(m, k / 12); k ? c.lineTo(q[0] + 0.7 * ppm, q[1] + 0.35 * ppm) : c.moveTo(q[0] + 0.7 * ppm, q[1] + 0.35 * ppm); } c.stroke();
+      if (ppm > 4) { c.lineWidth = Math.max(1, 0.06 * ppm); c.beginPath(); for (let k = 0; k <= 24; k++) { const q = rib(m, k / 24), o = k % 2 ? 0.7 : 0; k ? c.lineTo(q[0] + o * ppm, q[1] + o * 0.5 * ppm) : c.moveTo(q[0], q[1]); } c.stroke(); }
+      if (!end) { const q = rib(m, 0.1), lx = q[0], ly = by - 7.6 * ppm; c.strokeStyle = 'rgba(30,26,24,0.8)'; c.lineWidth = 1; c.beginPath(); c.moveTo(lx, q[1]); c.lineTo(lx, ly); c.stroke();
+        const r = Math.max(1.5, 0.35 * ppm); c.fillStyle = kL > 0.05 ? '#fff0c8' : '#f3e6c6'; c.beginPath(); c.arc(lx, ly, r, 0, 7); c.fill();
+        if (kL > 0.05) { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(lx, ly, 0, lx, ly, r * 7); g.addColorStop(0, `rgba(255,214,150,${(0.5 * kL).toFixed(3)})`); g.addColorStop(1, 'rgba(255,214,150,0)'); c.fillStyle = g; c.fillRect(lx - r * 7, ly - r * 7, r * 14, r * 14); c.restore(); } } }
+    // jam stasiun bundar tergantung di tengah
+    { const jx = X(s.x - 40), jy = by - 8.2 * ppm, r = Math.max(3, 0.75 * ppm); if (jx > -20 && jx < W + 20) { c.strokeStyle = '#2a2522'; c.lineWidth = 1; c.beginPath(); c.moveTo(jx, jy - r); c.lineTo(jx, rib(s.x - 40, 0.18)[1]); c.stroke();
+      c.fillStyle = '#2a2522'; c.beginPath(); c.arc(jx, jy, r * 1.15, 0, 7); c.fill(); c.fillStyle = '#f6efdc'; c.beginPath(); c.arc(jx, jy, r, 0, 7); c.fill();
+      const tm = (V.st && V.st.clock) || 0, hh = (tm / 3600) % 12, mm = (tm / 60) % 60; c.strokeStyle = '#1a1a1a'; c.lineWidth = Math.max(1, r * 0.12); c.beginPath();
+      c.moveTo(jx, jy); c.lineTo(jx + Math.sin(hh / 12 * 6.283) * r * 0.5, jy - Math.cos(hh / 12 * 6.283) * r * 0.5); c.moveTo(jx, jy); c.lineTo(jx + Math.sin(mm / 60 * 6.283) * r * 0.8, jy - Math.cos(mm / 60 * 6.283) * r * 0.8); c.stroke(); } }
+    // nama stasiun berhuruf emas di kornis
+    { const nx = X(s.x - 40), fz = Math.max(7, Math.round(1.0 * ppm)); c.fillStyle = '#2a2522'; c.fillRect(nx - 11 * ppm, py(HS - 0.2) - 0.05 * ppm, 22 * ppm, 1.4 * ppm); c.fillStyle = kL > 0.3 ? '#ffe6a0' : '#e0b247'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 ${fz}px "Cinzel", "Big Shoulders Display", serif`; c.fillText(s.name, nx, py(HS - 0.2) + 0.65 * ppm); c.textAlign = 'start'; c.textBaseline = 'alphabetic'; }
     c.restore();
   }
   function grandStation(V, s) {
@@ -12736,7 +12858,7 @@
       if (b < -50 || a > W + 50) return;
       if (s.yard) return; // depo: tanpa peron & bangunan stasiun (lihat drawYard)
       // bangunan stasiun warisan: paviliun tengah berjam, sayap berjendela lengkung, atap joglo (Jawa) / gonjong (Sumatra)
-      if (s.futur) futurStation(V, s); else if (s.modern) modernStation(V, s); else if (s.grand) grandStation(V, s); else if (s.grandJ) { joglostation(V, s); stationCanopy(V, s); } else if (s.heri) { heriStation(V, s); stationCanopy(V, s); } else if (s.bening) { beningStation(V, s); stationCanopy(V, s); } else { stationBuilding(V, X(s.x - 48), gy - 1.0 * ppm, s);
+      if (s.futur) futurStation(V, s); else if (s.modern) modernStation(V, s); else if (s.grand) grandStation(V, s); else if (s.shed) shedStation(V, s); else if (s.grandJ) { joglostation(V, s); stationCanopy(V, s); } else if (s.heri) { heriStation(V, s); stationCanopy(V, s); } else if (s.bening) { beningStation(V, s); stationCanopy(V, s); } else { stationBuilding(V, X(s.x - 48), gy - 1.0 * ppm, s);
       stationCanopy(V, s); }
       if (MIS.lebaran) {
         // ketupat bergantung di kanopi dan spanduk Lebaran
@@ -14075,7 +14197,7 @@
       { x0: 0.3, x1: 99, lo: (u) => gLo(u) - 0.17, hi: (u) => gLo(u) + 0.02, col: () => ({ c: c2 }) },
       { x0: 0.3, x1: 1.2, lo: (u) => gLo(u) - 0.17, hi: (u) => gLo(u) + 0.02, col: () => ({ c: c2 }) }];
     if (type === 'argo') { // Agraveda: sabuk jingga + garis ungu
-      P = Object.assign({}, base, { white: [248, 248, 250], skirt: { c: '#c9ced4', h0: 0.72 }, bands: [...glassB, ...sash('#ee8227', '#7b3aa8'), seam], zone: () => null });
+      P = Object.assign({}, base, { white: [240, 235, 224], skirt: { c: '#c9c3b8', h0: 0.72 }, bands: [...glassB, ...sash('#64309a', '#e6b84c'), seam], zone: () => null });
     } else if (type === 'garuda') { // Garuda: sabuk biru tua + garis merah
       const LV = (KD && KD.livery) || {};
       P = Object.assign({}, base, { white: [250, 251, 253], skirt: { c: '#c3c8ce', h0: 0.72 }, bands: [...glassB, ...sash(LV.band || '#1d3f94', '#e0262e'), seam], zone: () => null });
@@ -14957,7 +15079,7 @@
     // Kilat G1 memakai bentuk rangkaian Guntur (rok bogie penuh, sambungan rapat) dengan warna biru toska khasnya
     const CL = LOCO_FORCE || MIS.loco, HST2C = CL === 'hst2' || CL === 'hst', ARGOC = CL === 'argo' || HST2C, HSTC = CL === 'hst', SENJAC = CL === 'argo', STEAMC = CL === 'steam';
     let ACC = LIVERY_FORCE ? LIVERY_FORCE.acc : HSTC ? '#1567c4' : '#d4202b', ACC2 = HSTC ? '#22b6d6' : null;
-    const steel = STEAMC ? vgrad(4.85, 1.0, [[0, '#9a2c2c'], [0.4, '#7c1d1f'], [0.85, '#5e1416'], [1, '#420d0f']]) : ARGOC ? vgrad(4.85, 1.0, [[0, '#ffffff'], [0.35, '#efede9'], [0.8, '#c8cbd1'], [1, '#9aa0a8']]) : vgrad(4.85, 1.0, [[0, '#f6f8fa'], [0.45, '#d9dfe3'], [0.85, '#b3bcc2'], [1, '#98a2a9']]);
+    const steel = STEAMC ? vgrad(4.85, 1.0, [[0, '#9a2c2c'], [0.4, '#7c1d1f'], [0.85, '#5e1416'], [1, '#420d0f']]) : SENJAC ? vgrad(4.85, 1.0, [[0, '#fbf8f1'], [0.35, '#ebe5d8'], [0.8, '#cdc6b8'], [1, '#9c968b']]) : ARGOC ? vgrad(4.85, 1.0, [[0, '#ffffff'], [0.35, '#efede9'], [0.8, '#c8cbd1'], [1, '#9aa0a8']]) : vgrad(4.85, 1.0, [[0, '#f6f8fa'], [0.45, '#d9dfe3'], [0.85, '#b3bcc2'], [1, '#98a2a9']]);
     const glass = vgrad(4.35, 2.95, [[0, '#3b5263'], [0.5, '#1d2b36'], [1, '#121b23']]);
     const roofTop = STEAMC ? vgrad(6.55, 6.05, [[0, '#4a4d50'], [1, '#2a2c2e']]) : vgrad(6.55, 6.05, [[0, '#f1f4f5'], [1, '#c7cfd3']]);
     const roofSide = STEAMC ? vgrad(6.1, 4.8, [[0, '#3a3c3e'], [1, '#1e2022']]) : vgrad(6.1, 4.8, [[0, '#cdd4d8'], [1, '#8f999f']]);
@@ -15054,10 +15176,10 @@
           c.fillStyle = '#1a1d21'; c.fillRect(mid - sw * 0.7, Y(0.85), sw * 1.4, 0.55 * ppm); }
       } else if (SENJAC) { // Argo Senja: penutup sambungan berlipat ala Guntur, sewarna badan putih-perak, pita kaca gelap & pita senja menerus
         const g1 = L(F), g0 = L(F - GAP - gd - (k === 0 ? 0.15 : 0)), gx = Math.min(g0, g1) - 1, gw = Math.abs(g1 - g0) + 2;
-        c.fillStyle = vgrad(5.92, 0.5, [[0, '#f4f5f7'], [0.55, '#d6d9de'], [1, '#9aa0a8']]); roundRect(c, gx, Y(5.92), gw, 5.42 * ppm, 0.25 * ppm); c.fill();
+        c.fillStyle = vgrad(5.92, 0.5, [[0, '#f6f2ea'], [0.55, '#d9d2c4'], [1, '#9c968b']]); roundRect(c, gx, Y(5.92), gw, 5.42 * ppm, 0.25 * ppm); c.fill();
         c.fillStyle = 'rgba(20,24,30,0.6)'; c.fillRect(gx, Y(4.5), gw, 1.7 * ppm); // pita kaca gelap menyatu dengan jendela
-        const sg = c.createLinearGradient(0, Y(2.75), 0, Y(2.0)); sg.addColorStop(0, '#f0743a'); sg.addColorStop(1, '#c2427a'); c.fillStyle = sg; c.globalAlpha = 0.85; c.fillRect(gx, Y(2.75), gw, 0.75 * ppm); c.globalAlpha = 1; // pita senja
-        c.fillStyle = '#e9c26a'; c.fillRect(gx, Y(2.85), gw, Math.max(1, 0.06 * ppm)); // garis emas
+        const sg = c.createLinearGradient(0, Y(2.98), 0, Y(2.2)); sg.addColorStop(0, '#7a42b2'); sg.addColorStop(1, '#3f1a66'); c.fillStyle = sg; c.globalAlpha = 0.85; c.fillRect(gx, Y(2.98), gw, 0.78 * ppm); c.globalAlpha = 1; // pita ungu
+        c.fillStyle = '#e6b84c'; c.fillRect(gx, Y(3.06), gw, Math.max(1, 0.06 * ppm)); c.fillRect(gx, Y(2.2), gw, Math.max(1, 0.06 * ppm)); // garis emas
         c.strokeStyle = 'rgba(70,64,74,0.42)'; c.lineWidth = 1; c.beginPath(); for (let q = gx + 0.18 * ppm; q < gx + gw - 1; q += 0.22 * ppm) { c.moveTo(q, Y(5.8)); c.lineTo(q, Y(0.6)); } c.stroke(); // lipatan
         c.strokeStyle = 'rgba(255,214,170,0.35)'; c.beginPath(); for (let q = gx + 0.29 * ppm; q < gx + gw - 1; q += 0.22 * ppm) { c.moveTo(q, Y(5.8)); c.lineTo(q, Y(0.6)); } c.stroke(); // kilau senja di punggung lipatan
       } else if (STEAMC) { // kereta tua: dua penyangga bundar beradu, kopel rantai berulir, tanpa bordes
@@ -15140,12 +15262,14 @@
         const sx0 = (a, b) => Math.min(L(u(a)), L(u(b))), sw0 = (a, b) => Math.abs(L(u(a)) - L(u(b)));
         c.fillStyle = '#14181e'; roundRect(c, sx0(30, 210), Y(4.5), sw0(30, 210), 1.7 * ppm, 0.3 * ppm); c.fill();
         line([[u(210), 4.56], [u(30), 4.56]], '#d7dce2', lw(0.04));
-        const sg = c.createLinearGradient(sx0(0, 240), 0, sx0(0, 240) + sw0(0, 240), 0); if (HSTC) { sg.addColorStop(0, '#0b2f6e'); sg.addColorStop(0.5, '#1567c4'); sg.addColorStop(1, '#22b6d6'); } else { sg.addColorStop(0, '#4a2e78'); sg.addColorStop(0.5, '#b4337a'); sg.addColorStop(1, '#f0743a'); }
-        c.fillStyle = sg; c.fillRect(sx0(0, 240), Y(2.75), sw0(0, 240), 0.75 * ppm);
-        line([[u(240), 2.82], [u(0), 2.82]], '#e9c26a', lw(0.06));
+        if (SENJAC) { // jendela terpisah seperti video: pilar sewarna badan di antara kaca
+          c.fillStyle = '#e6e0d3'; for (let w = 0; w <= 9; w++) { const px = 28 + w * 20.4; c.fillRect(sx0(px, px + 3.2), Y(4.5), sw0(px, px + 3.2), 1.7 * ppm); } }
+        const sg = SENJAC ? c.createLinearGradient(0, Y(2.98), 0, Y(2.2)) : c.createLinearGradient(sx0(0, 240), 0, sx0(0, 240) + sw0(0, 240), 0); if (HSTC) { sg.addColorStop(0, '#0b2f6e'); sg.addColorStop(0.5, '#1567c4'); sg.addColorStop(1, '#22b6d6'); } else { sg.addColorStop(0, '#8c4fc4'); sg.addColorStop(0.45, '#64309a'); sg.addColorStop(1, '#3f1a66'); }
+        if (SENJAC) { c.fillStyle = sg; c.fillRect(sx0(0, 240), Y(2.98), sw0(0, 240), 0.78 * ppm); line([[u(240), 3.03], [u(0), 3.03]], '#e6b84c', lw(0.07)); line([[u(240), 2.16], [u(0), 2.16]], '#e6b84c', lw(0.07)); }
+        else { c.fillStyle = sg; c.fillRect(sx0(0, 240), Y(2.75), sw0(0, 240), 0.75 * ppm); line([[u(240), 2.82], [u(0), 2.82]], '#e9c26a', lw(0.06)); }
         line([[u(240), 1.98], [u(0), 1.98]], 'rgba(255,255,255,0.55)', lw(0.03));
         // logo matahari terbenam + tulisan di pita
-        const lx = sx0(0, 240) + sw0(0, 240) * 0.36, ly = Y(2.4), rr = 0.24 * ppm;
+        const lx = sx0(0, 240) + sw0(0, 240) * 0.36, ly = Y(SENJAC ? 2.5 : 2.4), rr = 0.24 * ppm;
         c.fillStyle = '#ffd27a'; c.beginPath(); c.arc(lx, ly + rr * 0.35, rr, Math.PI, 0); c.fill();
         c.strokeStyle = '#ffd27a'; c.lineWidth = Math.max(1, 0.04 * ppm); c.beginPath(); for (let q = 0; q < 5; q++) { const a = Math.PI * (1.1 + q * 0.2); c.moveTo(lx + Math.cos(a) * rr * 1.35, ly + rr * 0.35 + Math.sin(a) * rr * 1.35); c.lineTo(lx + Math.cos(a) * rr * 1.75, ly + rr * 0.35 + Math.sin(a) * rr * 1.75); } c.stroke();
         c.fillStyle = '#fff6e6'; c.font = `italic 800 ${Math.max(6, Math.round(0.42 * ppm))}px "Big Shoulders Display", sans-serif`; c.textAlign = 'left'; c.textBaseline = 'middle';
@@ -15345,7 +15469,7 @@
     const LK = LOCO_FORCE || MIS.loco, HSTL = LK === 'hst', HST2 = LK === 'hst2' || HSTL, ARGO = LK === 'argo' || HST2;
     const CABL = 0.85 * clamp(V.tf || 0, 0, 1); // lampu kabin kokpit hanya menyala di terowongan (naik/turun halus di mulut terowongan); malam & badai kabin gelap seperti kereta sungguhan
     ACC = LIVERY_FORCE ? LIVERY_FORCE.acc : HSTL ? '#1567c4' : '#d4202b'; ACC2 = HSTL ? '#22b6d6' : null; // warna aksen: merah Guntur / biru toska Kilat
-    const red = ARGO ? vgrad(6.0, 1.85, [[0, '#ffffff'], [0.3, '#eeece8'], [0.75, '#c9ccd2'], [1, '#8f949c']]) : vgrad(6.0, 1.85, [[0, '#e5513f'], [0.35, '#c8322a'], [0.8, '#a1221b'], [1, '#7e1813']]);
+    const red = LK === 'argo' ? vgrad(6.2, 1.7, [[0, '#fdfaf3'], [0.22, '#efe9dd'], [0.55, '#d9d2c4'], [0.8, '#bdb5a6'], [1, '#8c867c']]) : ARGO ? vgrad(6.0, 1.85, [[0, '#ffffff'], [0.3, '#eeece8'], [0.75, '#c9ccd2'], [1, '#8f949c']]) : vgrad(6.0, 1.85, [[0, '#e5513f'], [0.35, '#c8322a'], [0.8, '#a1221b'], [1, '#7e1813']]);
     const roofG = vgrad(6.4, 6.0, [[0, '#8a939a'], [1, '#5a6268']]);
     const glass2 = vgrad(5.8, 4.0, [[0, '#56708a'], [0.5, '#1f2d38'], [1, '#111a22']]);
     const NEOL = LOCO_SHAPE === 'neo' && !ARGO; // Cakra NEO: putih-abu stainless seperti gerbong, livery toska & oranye gerbong, ukiran Dayak oranye
@@ -15503,6 +15627,9 @@
       c.restore();
       // bingkai krom tipis & kisi tersembunyi di pita gelap
       c.strokeStyle = '#d8dde3'; c.lineWidth = lw(0.035); visor(); c.stroke();
+      { // tudung ungu di atas kaca moncong (seperti video): pita ungu mengikuti lengkung atas visor, bergaris emas
+        c.save(); bodyPath(); c.clip(); const cap = (dh) => { c.beginPath(); c.moveTo(...P(7.2, 5.62 + dh)); c.lineTo(...P(5.0, 5.62 + dh)); c.bezierCurveTo(...P(2.6, 5.62 + dh), ...P(0.9, 5.1 + dh), ...P(-0.3, 3.95 + dh * 0.6)); };
+        c.strokeStyle = '#5e2c92'; c.lineWidth = lw(0.34); cap(0.2); c.stroke(); c.strokeStyle = '#e6b84c'; c.lineWidth = lw(0.05); cap(0.39); c.stroke(); c.restore(); }
       c.strokeStyle = 'rgba(160,175,190,0.35)'; c.lineWidth = 1; c.beginPath(); for (let m = 7.2; m < 14.8; m += 0.22) { c.moveTo(L(m), Y(5.5)); c.lineTo(L(m), Y(5.1)); } c.stroke();
       // garis LED tipis mengikuti lengkung bawah visor (lampu siang)
       c.strokeStyle = '#fff4d2'; c.lineWidth = lw(0.06); c.beginPath(); c.moveTo(...P(-0.5, 3.45)); c.bezierCurveTo(...P(0.4, 3.55), ...P(1.6, 3.9), ...P(2.6, 4.12)); c.stroke();
@@ -15718,16 +15845,18 @@
     if (!HST2 && !NEOL) box(-1.02, 15.85, 1.85, 2.32, '#2b2023'); // Cakra NEO: sabuk toska menyambung pita toska gerbong
     // pita ornamen emas di sepanjang badan, membungkus moncong
     if (ARGO && !HST2) {
-      // pita senja: sapuan jingga → magenta → ungu yang naik ke arah moncong, bergaris emas
-      const sw = [[15.85, 1.8], [15.85, 2.6], [8.0, 2.85], [3.0, 3.25], [0.4, 3.4], [-0.62, 3.3], [-1.05, 2.75], [-1.25, 2.2], [-1.28, 1.8]];
-      const sg = c.createLinearGradient(L(15.85), 0, L(-1.12), 0); if (HSTL) { sg.addColorStop(0, '#0b2f6e'); sg.addColorStop(0.5, '#1567c4'); sg.addColorStop(0.85, '#22b6d6'); sg.addColorStop(1, '#7fe6e0'); } else { sg.addColorStop(0, '#4a2e78'); sg.addColorStop(0.45, '#b4337a'); sg.addColorStop(0.8, '#f0743a'); sg.addColorStop(1, '#ffb04a'); }
+      // livery Argo Senja (acuan video intro): sapuan ungu metalik lebar yang naik melengkung ke bawah kaca moncong, bergaris emas di kedua tepi
+      const sw = [[15.85, 2.2], [15.85, 2.98], [9.0, 3.02], [5.0, 3.32], [2.2, 3.8], [0.6, 4.04], [-0.28, 3.96], [-0.62, 3.66], [-0.98, 3.02], [0.5, 3.1], [3.2, 2.68], [8.0, 2.28]];
+      const sg = c.createLinearGradient(0, Y(4.05), 0, Y(2.2)); sg.addColorStop(0, '#8c4fc4'); sg.addColorStop(0.45, '#64309a'); sg.addColorStop(1, '#3f1a66');
       poly(sw, sg);
-      line([[15.85, 2.67], [8.0, 2.92], [3.0, 3.32], [0.4, 3.47], [-0.6, 3.37]], '#e9c26a', lw(0.06));
+      c.save(); c.globalCompositeOperation = 'lighter'; line([[15.85, 2.9], [9.0, 2.94], [5.0, 3.24], [2.2, 3.72], [0.6, 3.95]], 'rgba(200,160,255,0.28)', lw(0.08)); c.restore(); // kilau metalik pita
+      line([[15.85, 3.04], [9.0, 3.08], [5.0, 3.38], [2.2, 3.86], [0.6, 4.1], [-0.3, 4.02]], '#e6b84c', lw(0.07));
+      line([[15.85, 2.14], [8.0, 2.22], [3.2, 2.62], [0.5, 3.04], [-0.95, 2.96]], '#e6b84c', lw(0.07));
       line([[15.85, 1.88], [-1.25, 1.88]], 'rgba(255,255,255,0.5)', lw(0.04));
       // rok samping menutupi rangka di antara bogie
       c.fillStyle = vgrad(1.7, 1.05, [[0, '#c9ccd2'], [1, '#7c828a']]); c.fillRect(L(12.2), Y(1.72), 8.6 * ppm, 0.62 * ppm); line([[12.2, 1.12], [3.6, 1.12]], 'rgba(0,0,0,0.25)', 1);
       c.fillStyle = '#fff6e6'; c.font = `italic 900 ${Math.max(6, Math.round(0.5 * ppm))}px "Big Shoulders Display", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText(HSTL ? 'KILAT NUSANTARA' : 'AGRAVEDA', L(HSTL ? 10.6 : 11.2), Y(2.26)); c.textAlign = 'start'; c.textBaseline = 'alphabetic';
+      c.fillText(HSTL ? 'KILAT NUSANTARA' : 'AGRAVEDA', L(HSTL ? 10.6 : 11.2), Y(2.6)); c.textAlign = 'start'; c.textBaseline = 'alphabetic';
     }
     const band = ARGO || NEOL ? null : SH === 'neo' ? [[15.85, 2.45], [15.85, 3.42], [3.0, 3.42], [-0.7, 3.25], [-0.98, 2.45]] : SH === 'boxB' || SH === 'boxC' ? [[15.85, 2.45], [15.85, 3.72], [-0.85, 3.72], [-0.85, 2.45]] : BOXY ? [[15.85, 2.45], [15.85, 3.72], [-0.73, 3.72], [-0.83, 2.45]] : [[15.85, 2.45], [15.85, 3.72], [0.25, 3.72], [-0.48, 3.38], [-0.75, 3.0], [-0.75, 2.45]];
     if (band) {
@@ -17050,12 +17179,17 @@ c.restore();
       c.fillStyle = g; c.fillRect(0, gy - 60, W, 80);
     }
     if (f > 0.01) {
-      const fx = X(st.x);
+      const fx = X(st.x), fc = V.night ? '86,96,118' : '214,222,224'; // malam: kabut kelabu kebiruan gelap (bukan putih susu yang memudarkan semua)
       const g = c.createLinearGradient(0, 0, W, 0);
-      g.addColorStop(0, `rgba(214,222,224,${0.35 * f})`);
-      g.addColorStop(clamp(fx / W, 0, 1), `rgba(214,222,224,${0.55 * f})`);
-      g.addColorStop(1, `rgba(214,222,224,${0.95 * f})`);
-      c.fillStyle = g; c.fillRect(0, 0, W, H);
+      g.addColorStop(0, `rgba(${fc},${0.35 * f})`);
+      g.addColorStop(clamp(fx / W, 0, 1), `rgba(${fc},${0.55 * f})`);
+      g.addColorStop(1, `rgba(${fc},${0.95 * f})`);
+      c.fillStyle = g;
+      // kereta pemain paling dekat kamera: kabut di atas rangkaian jauh lebih tipis agar kereta tetap jelas (tidak tampak transparan)
+      const TS = CINE.raw && mode === 'play' && st === S ? CINE.raw : null; // koordinat sebelum zoom sinematik (sama dengan kanvas ini)
+      if (TS) { const pad = 6; c.save(); c.beginPath(); c.rect(0, 0, W, H); c.rect(TS.x0 - pad, TS.top - pad, TS.x1 - TS.x0 + 2 * pad, TS.bottom - TS.top + 2 * pad); c.clip('evenodd'); c.fillRect(0, 0, W, H); c.restore();
+        c.save(); c.globalAlpha = 0.32; c.fillRect(TS.x0 - pad, TS.top - pad, TS.x1 - TS.x0 + 2 * pad, TS.bottom - TS.top + 2 * pad); c.restore(); }
+      else c.fillRect(0, 0, W, H);
       // sorot lampu depan (kereta listrik/cepat: satu berkas lembut di drawSoftHeadlight, tidak digandakan di sini)
       if (!ELEC()) { c.save(); c.globalCompositeOperation = 'lighter';
       const lx = V.bx(st.x + 0.3), ly = gy - trainH(3.9) * ppm + V.bdy(st.x);
