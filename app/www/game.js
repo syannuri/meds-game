@@ -11762,6 +11762,8 @@
     }
     return out;
   }
+  // pedagang kue bertampah & pemudik berkardus hanya di misi kereta lama (diesel Cakra, uap Surya); kereta ekspres/cepat modern tanpa mereka
+  const OLD_TRAIN = () => !['argo', 'hst', 'hst2'].includes(MIS.loco);
   function makeCrowd(si) {
     const s = ROUTE.stations[si];
     const n = S.waiting[si];
@@ -11769,7 +11771,7 @@
     const people = [];
     for (let k = 0; k < n; k++) {
       const seed = k + si * 13, r = hash(seed * 3.1 + 0.7);
-      const kind = r < 0.1 ? 'elder' : r < 0.28 ? 'hijab' : (s.traders || s.travelers) && hash(k + 3.3) < 0.6 ? 'trader' : r < 0.42 ? 'backpack' : r < 0.52 ? 'child' : 'adult';
+      const kind = r < 0.1 ? 'elder' : r < 0.28 ? 'hijab' : (s.traders || s.travelers) && OLD_TRAIN() && hash(k + 3.3) < 0.6 ? 'trader' : r < 0.42 ? 'backpack' : r < 0.52 ? 'child' : 'adult';
       people.push({
         role: 'board', state: 'wait', kind, seed,
         x: s.x - 72 + k * spacing + hash(k + si * 7) * 1.8, z: 0.25 + hash(seed + 5.5) * 0.6,
@@ -12145,7 +12147,7 @@
         if (p.hat === 'ppka') { c.fillStyle = lit('#1a1a1e', 0.5, L); c.beginPath(); c.ellipse(headX + sa2 * hr * 0.45, headY - hr * 0.6, hr * (0.6 + 0.5 * Math.abs(sa2)), hr * 0.16, 0, 0, 7); c.fill(); const g = c.createLinearGradient(0, headY - hr * 1.3, 0, headY - hr * 0.6); g.addColorStop(0, lit('#d8323a', 1, L)); g.addColorStop(1, lit('#a0222a', 0.6, L)); c.fillStyle = g; c.beginPath(); rr(headX - hr * 1.0, headY - hr * 1.32, hr * 2.0, hr * 0.7, hr * 0.25); c.fill(); c.fillStyle = '#e6b84c'; c.fillRect(headX - hr * 0.95, headY - hr * 0.75, hr * 1.9, hr * 0.08); }
       }
       if (p.act === 'tray') { const ty = shY - h * 0.17, bx = x + sway; if (p.box) { const bw = h * (0.1 + 0.06 * Math.abs(cf)), bh = h * 0.09; c.fillStyle = lit('#b08a5a', 0.8, L); c.fillRect(bx - bw, ty - bh, bw * 2, bh); c.fillStyle = lit('#b08a5a', 0.45, L); c.fillRect(bx - bw, ty - bh, bw * 2, bh * 0.22); c.strokeStyle = 'rgba(200,40,40,0.8)'; c.lineWidth = Math.max(1, h * 0.008); c.beginPath(); c.moveTo(bx - bw, ty - bh * 0.5); c.lineTo(bx + bw, ty - bh * 0.5); c.moveTo(bx, ty - bh); c.lineTo(bx, ty); c.stroke(); } // kardus mudik bertali rafia
-        else { ball(bx, ty, h * 0.14, h * 0.04, '#b08a4a', L); for (let k = 0; k < 5; k++) ball(bx + (k - 2) * h * 0.045, ty - h * 0.025, h * 0.022, h * 0.018, ['#d94a2a', '#f2c230', '#5a9a3a'][k % 3], L); } } // tampah buah
+        else { ball(bx, ty, h * 0.14, h * 0.04, '#b08a4a', L); for (let k = 0; k < 5; k++) { const kx = bx + (k - 2) * h * 0.045, kc = ['#3f9a4a', '#e9e2cf', '#c0392b', '#f0c43a', '#7a4a2a'][k]; if (k % 2) { c.fillStyle = lit(kc, 0.75, L); c.fillRect(kx - h * 0.018, ty - h * 0.05, h * 0.036, h * 0.028); c.fillStyle = lit('#ffffff', 0.6, L); c.fillRect(kx - h * 0.018, ty - h * 0.04, h * 0.036, Math.max(1, h * 0.005)); } else ball(kx, ty - h * 0.028, h * 0.02, h * 0.017, kc, L); } } } // tampah kue: klepon, kue lapis, getuk
       if (p.act === 'cane') { const a = armPose(1); c.strokeStyle = '#5a3a22'; c.lineWidth = Math.max(1.5, h * 0.012); c.beginPath(); c.moveTo(a.hx, a.hy); c.lineTo(a.hx + sideX * h * 0.04, y); c.stroke(); }
       // lengan depan
       const nearArms = back || Math.abs(cf) < 0.5 ? [-farArm] : [-1, 1];
@@ -12773,9 +12775,9 @@
     c.fillStyle = g; c.fillRect(x - wd / 2, yTop, wd, yBot - yTop); c.fillStyle = night ? '#2a2f34' : '#5d656c'; c.fillRect(x - wd * 1.3, yBot - wd * 0.35, wd * 2.6, wd * 0.35);
   }
   function stationCrowd(s, pass) {
-    const key = s.name + s.x; let L = HERI_CROWD[key];
+    const key = s.name + s.x + (OLD_TRAIN() ? 'o' : 'm'); let L = HERI_CROWD[key];
     if (!L) { L = HERI_CROWD[key] = []; const big = s.grand || s.grandJ || s.shed || s.modern || s.heri || s.bening, N = (pass ? 22 : big ? 44 : 32) + (s.travelers || s.traders ? 8 : 0); let k = 0, cl = 0;
-      const mk = (seed, x0, z, walk, dir) => { const r = hash(seed * 1.9), kind = r < 0.1 ? 'elder' : r < 0.3 ? 'hijab' : r < 0.44 ? 'backpack' : r < 0.53 ? 'child' : (s.traders || s.travelers) && r < 0.68 ? 'trader' : 'adult';
+      const mk = (seed, x0, z, walk, dir) => { const r = hash(seed * 1.9), kind = r < 0.1 ? 'elder' : r < 0.3 ? 'hijab' : r < 0.44 ? 'backpack' : r < 0.53 ? 'child' : (s.traders || s.travelers) && OLD_TRAIN() && r < 0.68 ? 'trader' : 'adult';
         const bag = kind !== 'child' && kind !== 'trader' && hash(seed + 7.7) < (s.travelers ? 0.38 : 0.2);
         return { role: 'deco', state: 'wait', kind, seed, x0, z, walk, v: (0.45 + hash(seed + 4.1) * 0.5) * (hash(seed + 5.3) < 0.5 ? -1 : 1), bag, bagC: ['#2f3a4a', '#7a2f3a', '#3e5a4a', '#5a4632', '#2a2a30'][Math.floor(hash(seed + 8.8) * 5)],
           shirt: PAX_SHIRT[Math.floor(hash(seed) * PAX_SHIRT.length)], pants: PAX_PANTS[Math.floor(hash(seed + 1.1) * PAX_PANTS.length)], skin: PAX_SKIN[Math.floor(hash(seed + 2.2) * PAX_SKIN.length)],
