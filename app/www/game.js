@@ -670,7 +670,7 @@
       hst: true, // fisika & papan REM kereta cepat (Agraveda listrik 200 km/h)
       stations: [
         { name: 'SUKAMAJU', elev: '+386 m', x: 0, sched: 0, waiting: 0, shed: true }, // hanggar bata beratap baja melengkung (acuan video intro Argo Senja)
-        { name: 'KOTA KENCANA', elev: '+12 m', x: 15000, sched: 2910, waiting: 16, final: true, travelers: true, grand: true },
+        { name: 'KOTA KENCANA', elev: '+12 m', x: 15000, sched: 2910, waiting: 16, final: true, travelers: true, shed: true }, // hanggar bata beratap baja melengkung, sama dengan Sukamaju
       ],
       passStations: [
         { name: 'JATIASRI', elev: '+240 m', x: 5200, waiting: 12 },
@@ -6105,7 +6105,11 @@
           });
         }
         // mulut hanggar di depan: balok lengkung bata & layar kaca kipas (setengah lingkaran berjari-jari) di atas ruang bebas kereta
-        { const dE = sB - x0; if (dE > 1.4 && dE < FAR) add(dE + 0.5, () => {
+        // kedua mulut: ujung keluar (dalam) & ujung masuk yang menghadap kereta datang (fasad bata pelengkung di sekeliling bukaan)
+        for (const [mx, face] of [[sB, false], [sA, true]]) { const dE = mx - x0; if (dE > 1.4 && dE < FAR) add(dE + 0.5, () => {
+          if (face) { const ring = []; for (let k = 0; k <= NA; k++) ring.push(rp(dE, ang(k))); const cs = [W3(dE, oL - 3, 0), W3(dE, oR + 3, 0), W3(dE, oR + 3, hs + hr + 2.6), W3(dE, oL - 3, hs + hr + 2.6)], b0 = W3(dE, oL, 0), b1 = W3(dE, oR, 0);
+            if (!ring.some((t) => !t) && !cs.some((t) => !t) && b0 && b1) { c.fillStyle = brick; c.beginPath(); cs.forEach((t, k) => (k ? c.lineTo(t.x, t.y) : c.moveTo(t.x, t.y))); c.closePath(); c.moveTo(b0.x, b0.y); ring.forEach((t) => c.lineTo(t.x, t.y)); c.lineTo(b1.x, b1.y); c.closePath(); c.fill('evenodd');
+              const kq = (W3(dE, oc, hs) || { k: 1 }).k; LN([W3(dE, oL - 3, hs + hr + 2.6), W3(dE, oR + 3, hs + hr + 2.6)], stoneT, Math.max(1.5, 0.5 * kq)); LN([W3(dE, oL - 3, hs), W3(dE, oL, hs)], stoneT, Math.max(1, 0.3 * kq)); LN([W3(dE, oR, hs), W3(dE, oR + 3, hs)], stoneT, Math.max(1, 0.3 * kq)); } }
           const fan = [], bh = 6.2; for (let k = 0; k <= NA; k++) fan.push(rp(dE, ang(k)));
           const base0 = W3(dE, oL, bh), base1 = W3(dE, oR, bh); if (fan.some((t) => !t) || !base0 || !base1) return;
           const yb = (an) => { const q = rp(dE, an); return q; };
