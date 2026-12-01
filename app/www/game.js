@@ -5544,7 +5544,7 @@
     const SUN = sunPos(Vs), SUNK = inTun || night || storm ? 0 : clamp(1.15 - p * 0.55, 0.45, 1), tNow = performance.now() / 1000; CAB_SUN = SUN;
     const sunRim = SUNK > 0 ? (MIS.golden || MIS.dusk || p < 0.5 ? '255,196,120' : '255,236,200') : '0,0,0';
     if (!inTun) {
-      if (true) { drawHstScenery(c, { x0, hy, f, pan, p, P: BEND ? (z, la, h) => (z < 0.8 ? null : W3(z, la - SEAT * 0, h)) : P, Pg: BEND ? null : Pc, inv: { PO0, SEAT, lc, ls, EH, lut: BEND ? bendLut() : null }, cx, night, storm, st, sun: sunPos(Vs) }); if (storm) drawStormCab(c, { hy, x0, pan }); } // tikungan: sawah & kebun ikut melengkung bersama rel
+      if (true) { drawHstScenery(c, { x0, hy, f, pan, p, P: BEND ? (z, la, h) => (z < 0.8 ? null : W3(z, la - SEAT * 0, h)) : P, Pg: BEND ? null : Pc, inv: { PO0, X0: x0, SEAT, lc, ls, EH, lut: BEND ? bendLut() : null }, cx, night, storm, st, sun: sunPos(Vs) }); if (storm) drawStormCab(c, { hy, x0, pan }); } // tikungan: sawah & kebun ikut melengkung bersama rel
       else {
       const ridge = (amp, fq, col, par, ph) => {
         c.fillStyle = col; c.beginPath(); c.moveTo(0, hy + 1);
@@ -5734,6 +5734,25 @@
       }
     }
 
+    // penanda wesel di kabin (jalur ganda & emplasemen): lidah wesel, jarum (frog) & rel paksa, kotak mesin wesel
+    const turnoutMarks = (brs) => {
+        const at = (Oa, Ob, xa, xb, gap) => { let lo = xa, hi = xb; for (let k = 0; k < 22; k++) { const m = (lo + hi) / 2; if (Math.abs(Ob(m) - Oa(m)) < gap) lo = m; else hi = m; } return (lo + hi) / 2; };
+        const met = inTun ? '#2a2826' : '#3f4448', hiC = inTun ? '#6d6a66' : '#d3d9dc';
+        for (const [Oa, Ob, xa, xb] of brs) { if (Math.min(xa, xb) - x0 > 140 || Math.max(xa, xb) - x0 < 2) continue;
+          const xt = at(Oa, Ob, xa, xb, 0.05), xf = at(Oa, Ob, xa, xb, 1.067), dir = xb > xa ? 1 : -1;
+          // jarum: pelat & dua rel sayap membentuk V, rel paksa (check rail) di sisi luar
+          { const d = xf - x0; if (d > 2 && d < 140 && !onB(d)) { const oa = Oa(xf), ob = Ob(xf), mo = (oa + ob) / 2;
+            quad(W3(d - 1.6, mo - 0.5, 0.05), W3(d - 1.6, mo + 0.5, 0.05), W3(d + 1.6, mo + 0.5, 0.05), W3(d + 1.6, mo - 0.5, 0.05), met);
+            const v0 = W3(d - 1.4 * dir, mo, 0.17), v1 = W3(d + 1.4 * dir, mo - 0.22, 0.17), v2 = W3(d + 1.4 * dir, mo + 0.22, 0.17);
+            if (v0 && v1 && v2) { c.strokeStyle = hiC; c.lineWidth = Math.max(0.8, 0.05 * v0.k); c.beginPath(); c.moveTo(v1.x, v1.y); c.lineTo(v0.x, v0.y); c.lineTo(v2.x, v2.y); c.stroke(); }
+            for (const [O, sg] of [[Oa, -1], [Ob, 1]]) { const c0 = W3(d - 2.2, O(xf - 2.2) + sg * 0.53 * Math.sign(ob - oa || 1) * -1 + sg * 0.12, 0.16), c1 = W3(d + 2.2, O(xf + 2.2) + sg * 0.53 * Math.sign(ob - oa || 1) * -1 + sg * 0.12, 0.16); if (c0 && c1) { c.strokeStyle = met; c.lineWidth = Math.max(0.8, 0.04 * c0.k); c.beginPath(); c.moveTo(c0.x, c0.y); c.lineTo(c1.x, c1.y); c.stroke(); } } } }
+          // lidah wesel: dua rel runcing yang menempel lalu membuka, batang penggerak & kotak mesin wesel di samping
+          { const d = xt - x0; if (d > 2 && d < 140 && !onB(d)) { const oa = Oa(xt), ob = Ob(xt);
+            for (const ro of [-0.53, 0.53]) { const p0 = W3(d, oa + ro, 0.17), p1 = W3(d + 9 * dir, Ob(xt + 9 * dir) + ro, 0.17); if (p0 && p1) { c.strokeStyle = hiC; c.lineWidth = Math.max(0.8, 0.045 * p1.k); c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.stroke(); } }
+            quad(W3(d + 0.5 * dir, Math.min(oa, ob) - 0.7, 0.07), W3(d + 0.5 * dir, Math.max(oa, ob) + 0.7, 0.07), W3(d + 0.7 * dir, Math.max(oa, ob) + 0.7, 0.07), W3(d + 0.7 * dir, Math.min(oa, ob) - 0.7, 0.07), met);
+            const side = (ob >= oa ? -1 : 1), mb = W3(d + 0.6 * dir, (side < 0 ? Math.min(oa, ob) - 1.6 : Math.max(oa, ob) + 1.6), 0.0), mt = W3(d + 0.6 * dir, (side < 0 ? Math.min(oa, ob) - 1.6 : Math.max(oa, ob) + 1.6), 0.5);
+            if (mb && mt && mb.k > 2) { const w = 0.55 * mb.k; c.fillStyle = night ? '#3a4a3a' : '#5d7a52'; c.fillRect(mt.x - w / 2, mt.y, w, mb.y - mt.y); c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(mt.x - w / 2, mt.y, w, Math.max(1, 0.06 * mb.k)); } } } }
+    };
     // jalur ganda: jalur 2 (arah berlawanan) di kanan, jalur 3 lewat langsung di stasiun
     if (DBc) {
       const sunXc = SUN ? SUN.x : W * 0.8, wetC = MIS.rain && !inTun;
@@ -5747,15 +5766,18 @@
           for (const [l0, l1] of gp) { const wdt = l1 - l0; if (wdt < 0.3) continue; const n = Math.min(4, Math.ceil(wdt / 1.2)); for (let q = 0; q < n; q++) { const hs = hash(wd * 3.7 + q * 1.31 + l0), lat = l0 + 0.15 + hs * (wdt - 0.3);
             const b0 = W3(d, lat, 0.01); if (!b0 || b0.k < 2.2) continue; const ht = (0.16 + hash(hs * 9) * 0.22) * b0.k; c.strokeStyle = hs < 0.5 ? gD : gL; c.lineWidth = Math.max(0.8, 0.025 * b0.k); c.beginPath();
               for (const dx of [-0.06, 0, 0.07]) { c.moveTo(b0.x + dx * b0.k, b0.y); c.quadraticCurveTo(b0.x + dx * b0.k * 1.4, b0.y - ht * 0.6, b0.x + dx * b0.k * 2.4 + (hs - 0.5) * 0.05 * b0.k, b0.y - ht); } c.stroke(); } } } }
-      const trk = (O, ok) => {
-        for (let i = steps.length - 2; i >= 0; i--) { const a = steps[i], b = steps[i + 1]; if (!ok((a + b) / 2)) continue;
-          const oa = O(x0 + a), ob = O(x0 + b); quad(W3(a, oa - 2.3, 0), W3(a, oa + 2.3, 0), W3(b, ob + 2.3, 0), W3(b, ob - 2.3, 0), balC((a + b) / 2)); }
-        if (!inTun) { const bn = night ? 0.72 : MIS.dayCycle ? 0.62 * twiOf(p) : 0, tn3 = [mix('#6f665d', '#7c736a', p), mix('#a39889', '#b2a798', p), mix('#827869', '#8e8478', p)].map((t) => mix(t, '#2a2830', bn));
+      // wesel tersambung: semua jalur digambar bertahap (balas semua jalur → bantalan → rel) supaya balas jalur lain tidak menimpa rel wesel;
+      // balas & bantalan wesel tidak menimpa rel jalur 1 (dibatasi di luar ujung bantalan jalur 1)
+      const L1c = 1.22;
+      const trk = (O, ok, ph = 7, floor = -99) => {
+        if (ph & 1) { for (let i = steps.length - 2; i >= 0; i--) { const a = steps[i], b = steps[i + 1]; if (!ok((a + b) / 2)) continue;
+          const oa = O(x0 + a), ob = O(x0 + b), la = Math.max(floor, oa - 2.3), lb = Math.max(floor, ob - 2.3); if (oa + 2.3 <= floor && ob + 2.3 <= floor) continue; quad(W3(a, la, 0), W3(a, Math.max(la, oa + 2.3), 0), W3(b, Math.max(lb, ob + 2.3), 0), W3(b, lb, 0), balC((a + b) / 2)); } }
+        if (ph & 1 && !inTun) { const bn = night ? 0.72 : MIS.dayCycle ? 0.62 * twiOf(p) : 0, tn3 = [mix('#6f665d', '#7c736a', p), mix('#a39889', '#b2a798', p), mix('#827869', '#8e8478', p)].map((t) => mix(t, '#2a2830', bn));
           for (const [lat, zz, sz, tn] of CAB_BAL) { const d = 1.5 + (((zz * 60 - x0) % 60) + 60) % 60; if (d > FAR || onB(d) || !ok(d)) continue; // tekstur batu balas sama dengan jalur 1
-            const q = W3(d, O(x0 + d) + lat * 2.2, 0.02); if (!q) continue; const r = Math.max(0.6, sz * 0.06 * q.k); c.fillStyle = tn3[tn < 0.33 ? 0 : tn < 0.66 ? 1 : 2]; c.fillRect(q.x - r / 2, q.y - r / 2, r, r * 0.7); } }
-        for (let wd = Math.floor((x0 + 60) / slp) * slp; wd > x0 + 1.4; wd -= slp) { const d = wd - x0; if (!ok(d)) continue; const o = O(wd);
-          quad(W3(d - 0.12, o - 1.2, 0.05), W3(d - 0.12, o + 1.2, 0.05), W3(d + 0.12, o + 1.2, 0.05), W3(d + 0.12, o - 1.2, 0.05), inTun ? '#3a3631' : mix('#6f6a63', '#8b857b', p)); }
-        [-0.53, 0.53].forEach((ro) => { for (let i = 0; i < steps.length - 1; i++) { const a = steps[i], b = steps[i + 1]; if (!ok((a + b) / 2)) continue; const oa = O(x0 + a) + ro, ob = O(x0 + b) + ro;
+            const lq = O(x0 + d) + lat * 2.2; if (lq < floor + 0.1) continue; const q = W3(d, lq, 0.02); if (!q) continue; const r = Math.max(0.6, sz * 0.06 * q.k); c.fillStyle = tn3[tn < 0.33 ? 0 : tn < 0.66 ? 1 : 2]; c.fillRect(q.x - r / 2, q.y - r / 2, r, r * 0.7); } }
+        if (ph & 2) for (let wd = Math.floor((x0 + 60) / slp) * slp; wd > x0 + 1.4; wd -= slp) { const d = wd - x0; if (!ok(d)) continue; const o = O(wd), l0 = Math.max(floor - 0.02, o - 1.2); if (o + 1.2 <= l0) continue;
+          quad(W3(d - 0.12, l0, 0.05), W3(d - 0.12, o + 1.2, 0.05), W3(d + 0.12, o + 1.2, 0.05), W3(d + 0.12, l0, 0.05), inTun ? '#3a3631' : mix('#6f6a63', '#8b857b', p)); }
+        if (ph & 4) [-0.53, 0.53].forEach((ro) => { for (let i = 0; i < steps.length - 1; i++) { const a = steps[i], b = steps[i + 1]; if (!ok((a + b) / 2)) continue; const oa = O(x0 + a) + ro, ob = O(x0 + b) + ro;
           quad(W3(a, oa - 0.04, 0.02), W3(b, ob - 0.04, 0.02), W3(b, ob - 0.035, 0.16), W3(a, oa - 0.035, 0.16), inTun ? '#2a2826' : '#3a3e42');
           quad(W3(a, oa - 0.035, 0.16), W3(b, ob - 0.035, 0.16), W3(b, ob + 0.035, 0.16), W3(a, oa + 0.035, 0.16), inTun ? '#6d6a66' : '#a6aeb2');
           if (!inTun && a < 260) { const m0 = W3(a, oa, 0.17), m1 = W3(b, ob, 0.17); if (m0 && m1) { // kilau kepala rel menuju matahari, lebih kuat di kejauhan
@@ -5763,20 +5785,22 @@
             c.strokeStyle = night ? `rgba(200,210,255,${al * 0.7})` : `rgba(255,${238 - Math.round(toward * 30)},${210 - Math.round(toward * 60)},${al})`;
             c.lineWidth = Math.max(0.7, 0.022 * m0.k); c.beginPath(); c.moveTo(m0.x, m0.y); c.lineTo(m1.x, m1.y); c.stroke(); } } } });
         // pelat landas & klip penambat kuning di bantalan dekat
-        for (let wd = Math.floor((x0 + 28) / slp) * slp; wd > x0 + 1.4; wd -= slp) { const d = wd - x0; if (!ok(d)) continue; const o = O(wd);
+        if (ph & 4) for (let wd = Math.floor((x0 + 28) / slp) * slp; wd > x0 + 1.4; wd -= slp) { const d = wd - x0; if (!ok(d)) continue; const o = O(wd);
           for (const ro of [-0.53, 0.53]) for (const sd of [-1, 1]) { const q = W3(d, o + ro + sd * 0.075, 0.07); if (!q || q.k < 1.5) continue;
             c.fillStyle = inTun ? 'rgba(60,56,50,0.7)' : 'rgba(70,74,78,0.55)'; c.fillRect(q.x - 0.05 * q.k, q.y - 0.015 * q.k, 0.1 * q.k, 0.04 * q.k);
             c.fillStyle = inTun ? '#6a5a32' : '#c9a040'; c.fillRect(q.x - 0.025 * q.k, q.y - 0.045 * q.k, 0.05 * q.k, 0.035 * q.k); } }
         // garis cahaya yang mengalir di kepala rel seiring laju kereta
-        if (!inTun && (SUNK > 0 || night)) { c.save(); c.globalCompositeOperation = 'lighter'; const flow = (x0 * 0.6 + 9) % 24;
+        if (ph & 4 && !inTun && (SUNK > 0 || night)) { c.save(); c.globalCompositeOperation = 'lighter'; const flow = (x0 * 0.6 + 9) % 24;
           for (const ro of [-0.53, 0.53]) for (let d = 4 - flow; d < 200; d += 24) { const dd = Math.max(2, d); if (!ok(dd)) continue; const q0 = W3(dd, O(x0 + dd) + ro, 0.17), q1 = W3(dd + 6 + dd * 0.08, O(x0 + dd + 6 + dd * 0.08) + ro, 0.17); if (!q0 || !q1) continue;
             const toward = 1 - clamp(Math.abs(q0.x - sunXc) / W, 0, 1), al = night ? 0.35 : (0.25 + 0.55 * toward) * SUNK * (wetC ? 1.3 : 1);
             c.strokeStyle = night ? `rgba(255,236,180,${al})` : `rgba(255,246,220,${clamp(al, 0, 1)})`; c.lineWidth = Math.max(1, 0.04 * q0.k); c.beginPath(); c.moveTo(q0.x, q0.y); c.lineTo(q1.x, q1.y); c.stroke(); }
           c.restore(); }
       };
-      trk(dblO3, (d) => dbl3(x0 + d) > 0.02); // jalur 3 dulu agar rel jalur 2 menerus di wesel
-      if (DBc.route) trk((x) => playerO(x), (d) => x0 + d > DBc.route.toe - 4 && x0 + d < DBc.route.heel + 4); // wesel penyeberang ke jalur 2
-      trk(dblO, () => true);
+      const ok3 = (d) => dbl3(x0 + d) > 0.02, okX = (d) => !!DBc.route && x0 + d > DBc.route.toe - 4 && x0 + d < DBc.route.heel + 4, oX = (x) => playerO(x);
+      for (const ph of [1, 2, 4]) { trk(dblO3, ok3, ph, L1c); if (DBc.route) trk(oX, okX, ph, L1c); trk(dblO, () => true, ph, L1c); }
+      // lidah wesel & jarum (frog): dicari di titik tempat jarak kedua jalur = 0,05 m (ujung lidah) dan = lebar sepur 1,067 m (jarum)
+      { const brs = []; for (const s0 of allStations()) brs.push([dblO, dblO3, s0.x - 470, s0.x - 350], [dblO, dblO3, s0.x + 190, s0.x + 70]); if (DBc.route) brs.push([() => 0, oX, DBc.route.toe, DBc.route.heel], [dblO, oX, DBc.route.heel, DBc.route.toe]);
+        turnoutMarks(brs); }
     }
 
     // ---- objek tepi rel, digambar dari jauh ke dekat ----
@@ -7417,7 +7441,8 @@
         c.restore(); }
     }
     { const tw = night ? 0 : twiOf(dayP(st.clock)); if (tw > 0.02 && !inTun) { c.fillStyle = `rgba(8,12,38,${0.52 * tw})`; c.fillRect(0, 0, W, H); } }
-    { const twL = night ? 0 : twiOf(dayP(st.clock)); // petang (siklus waktu): lampu sorot ikut menyala bertahap
+    const W3T = (d, o, h) => W3(d, o + playerO(x0 + d), h); // sorot lampu mengikuti jalur yang dilalui kereta (termasuk wesel penyeberang ke jalur 2)
+    { const W3 = W3T; const twL = night ? 0 : twiOf(dayP(st.clock)); // petang (siklus waktu): lampu sorot ikut menyala bertahap
     if (night || inTun || storm || twL > 0.25) {
       if (night && !inTun) { c.fillStyle = 'rgba(8,12,38,0.45)'; c.fillRect(0, 0, W, H); }
       if (storm && !inTun) { c.fillStyle = 'rgba(30,38,46,0.18)'; c.fillRect(0, 0, W, H); }
@@ -7453,7 +7478,7 @@
 
     // lampu sorot saat berkabut/berembun: dua berkas bervolume yang melebar & memudar di dalam kabut, pendar hamburan di kejauhan,
     // butir embun berkilau melayang di dalam berkas (mendekat seiring laju), genangan cahaya lembut di tanah & kilau kepala rel
-    if (fog > 0.05 && !inTun) { const dark = night || storm || twiOf(dayP(st.clock)) > 0.25, K = fog * (dark ? 1 : 0.6) * (CAB_FULL ? 0.55 : 1), wc = dark ? '255,236,196' : '255,246,226';
+    if (fog > 0.05 && !inTun) { const W3 = W3T; const dark = night || storm || twiOf(dayP(st.clock)) > 0.25, K = fog * (dark ? 1 : 0.6) * (CAB_FULL ? 0.55 : 1), wc = dark ? '255,236,196' : '255,246,226';
       c.save(); c.globalCompositeOperation = 'lighter';
       for (const sd of [-1, 1]) for (const [hh, a0] of [[0.55, 0.08], [1.05, 0.13], [1.6, 0.09], [2.3, 0.05]]) {
         const A = W3(2.6, sd * 0.78 - 0.25, 0.95), B = W3(2.6, sd * 0.78 + 0.25, 0.95), C2 = W3(62, sd * 1.4 + 3.4, hh), D = W3(62, sd * 1.4 - 3.4, hh); if (!A || !B || !C2 || !D) continue;
@@ -7671,7 +7696,7 @@
         const da = Math.atan((sx - sun.x) / f), sp = ks * sunK * Math.exp(-(da * da * aa + de2 * bb)) * (lit - 0.6) / 0.4; // pantulan matahari/bulan
         if (sp > 0.003) { const q = Math.min(1, sp); r += (sunC[0] - r) * q + sp * 26; g += (sunC[1] - g) * q + sp * 22; b += (sunC[2] - b) * q + sp * 14; }
         if (wet) { const q = Math.min(1, ks) * 0.3 * (dep < 0.02 ? 1 : dep > 0.2 ? 0 : (0.2 - dep) / 0.18); r += (sky0[0] - r) * q; g += (sky0[1] - g) * q; b += (sky0[2] - b) * q; } // permukaan basah memantulkan langit mendung
-        if (night) { const lt = lat - I.PO0, wz = z, bw2 = 1.5 + wz * 0.07, lamp = wz < 3 ? 0 : Math.exp(-(lt * lt) / (bw2 * bw2)) * Math.min(1, (wz - 3) / 12) * Math.exp(-wz / 65) * 1.5; // sorot lampu kereta menerangi sawah per piksel
+        if (night) { const lt = lat - (I.X0 !== undefined && playerRoute() ? playerO(I.X0 + z) : I.PO0), wz = z, bw2 = 1.5 + wz * 0.07, lamp = wz < 3 ? 0 : Math.exp(-(lt * lt) / (bw2 * bw2)) * Math.min(1, (wz - 3) / 12) * Math.exp(-wz / 65) * 1.5; // sorot lampu kereta menerangi sawah per piksel
           if (lamp > 0.004) { r = r * (1 + lamp * 1.6) + lamp * 34; g = g * (1 + lamp * 1.5) + lamp * 28; b = b * (1 + lamp * 1.1) + lamp * 16; if (ks > 1) { const q = Math.min(0.6, lamp * 0.9); r += (255 - r) * q; g += (238 - g) * q; b += (200 - b) * q; } } }
         r += (sky0[0] - r) * fog; g += (sky0[1] - g) * fog; b += (sky0[2] - b) * fog;
         const pp = row + x * 4; d[pp] = r; d[pp + 1] = g; d[pp + 2] = b; d[pp + 3] = 255;
@@ -9437,7 +9462,7 @@
     const st = V.st; if (!st || !ELEC() || V.night || V.tf > 0.2) return;
     const { c, ppm, gy } = V, fog = fogAt(st.x + 30), dark = V.storm ? 1 : MIS.rain ? 0.75 : clamp((0.45 - V.p) / 0.45, 0, 1) * 0.8 + 0.2, K = 0.55 * Math.max(dark, fog * 0.9);
     const lx = V.bx(st.x) - 0.5 * ppm, ly = gy - trainH(1.75) * ppm + V.bdy(st.x), len = 40 * (1 - 0.3 * fog) * ppm; if (lx < -len || lx > W + 40) return; // kabut tebal memendekkan jangkauan sorot
-    c.save(); c.globalCompositeOperation = 'lighter';
+    c.save(); c.translate(0, playerRoute() ? DBL_K * playerO(st.x) * ppm : 0); c.globalCompositeOperation = 'lighter';
     const g = c.createRadialGradient(lx, ly, 0, lx, ly, len); g.addColorStop(0, `rgba(255,244,222,${(0.24 * K).toFixed(3)})`); g.addColorStop(0.35, `rgba(255,240,214,${(0.07 * K).toFixed(3)})`); g.addColorStop(1, 'rgba(255,240,214,0)');
     c.fillStyle = g; for (let q = 0; q < 6; q++) { const sp = 0.5 + q * 0.17; c.globalAlpha = 0.3; c.beginPath(); c.moveTo(lx, ly - 0.25 * ppm); c.quadraticCurveTo(lx + len * 0.5, ly - 2.6 * sp * ppm, lx + len, ly - 4.2 * sp * ppm); c.lineTo(lx + len, ly + 4.6 * sp * ppm); c.quadraticCurveTo(lx + len * 0.5, ly + 2.2 * sp * ppm, lx, ly + 0.25 * ppm); c.closePath(); c.fill(); } c.globalAlpha = 1; // berkas lebar bertepi lembut (berlapis, tanpa garis tepi tajam)
     if (fog > 0.05) { for (const [r, a] of [[3, 0.22], [8, 0.1], [16, 0.05]]) { const hg = c.createRadialGradient(lx, ly, 0, lx, ly, r * ppm); hg.addColorStop(0, `rgba(255,246,230,${(a * fog).toFixed(3)})`); hg.addColorStop(1, 'rgba(255,246,230,0)'); c.fillStyle = hg; c.fillRect(lx - r * ppm, ly - r * ppm, 2 * r * ppm, 2 * r * ppm); } // halo hamburan cahaya di kabut
@@ -9508,7 +9533,8 @@
       const i = asp === 'R' ? 0 : asp === 'Y' ? 1 : 2;
       lamp(V.bx(sig.x) - (sig.sema ? 0.45 * ppm : 0), sig.sema ? gy - 6.6 * ppm : gy - 6.2 * ppm - 2.1 * ppm + i * 0.9 * ppm + V.bdy(sig.x), 2.4 * ppm, asp === 'R' ? 'rgba(255,75,58,0.6)' : asp === 'Y' ? 'rgba(255,196,43,0.6)' : 'rgba(59,255,138,0.55)');
     }
-    // sorot lampu depan lokomotif
+    // sorot lampu depan lokomotif (ikut bergeser bila kereta melintasi wesel ke jalur 2)
+    const pdy = playerRoute() ? DBL_K * playerO(st.x) * ppm : 0; c.save(); c.translate(0, pdy);
     const lx = ELEC() ? V.bx(st.x) - 0.5 * ppm : V.bx(st.x + 0.95), ly = gy - trainH(ELEC() ? 1.75 : 3.0) * ppm + V.bdy(st.x); // titik lampu tepat di ujung moncong (bukan di badan)
     const k0 = MIS.dark ? 1.05 : V.night ? 0.85 : 0.75, len = (V.night || MIS.dark ? 52 : 38) * ppm; // berkas malam dibuat lembut agar marka & rel di depan tetap terbaca
     // berkas lebar yang lembut (cahaya menyebar di udara lembap)
@@ -9533,6 +9559,7 @@
       const u = ((hash(i * 2.1) + tt * (0.15 + hash(i) * 0.2)) % 1), dxp = u * len * 0.85, spread = (hash(i * 5.3) - 0.5) * (1 + u * 14) * ppm;
       c.fillStyle = `rgba(255,240,210,${0.5 * (1 - u)})`; c.fillRect(lx + dxp, ly + spread, 1.4, 1.4);
     }
+    c.restore();
     // kembang api (hanya di langit, di belakang bukit)
     c.save(); c.beginPath(); c.rect(0, 0, W, gy * 0.72); c.clip();
     for (const f of weather.fw) {
@@ -11385,7 +11412,7 @@
       }
       if (V.rimA > 0.05) { c.save(); c.globalAlpha = V.rimA * 0.5; c.fillStyle = V.rim; c.fillRect(0, yh, W, Math.max(1, head * 0.25)); c.restore(); }
       // malam / terowongan: pantulan lampu depan kereta di kepala rel di depan moncong
-      if ((night || tf > 0.2) && V.st) { const nx = X(V.st.x); c.save(); c.globalCompositeOperation = 'lighter';
+      if ((night || tf > 0.2) && V.st) { const nx = X(V.st.x); c.save(); c.translate(0, playerRoute() ? DBL_K * playerO(V.st.x) * ppm : 0); c.globalCompositeOperation = 'lighter'; // di jalur 2: kilau pindah ke rel jalur 2
         const lg = c.createLinearGradient(nx, 0, nx + 60 * ppm, 0); lg.addColorStop(0, 'rgba(255,236,180,0.4)'); lg.addColorStop(1, 'rgba(255,236,180,0)');
         c.fillStyle = lg; c.fillRect(nx, yh, 60 * ppm, Math.max(1, head * 0.4)); c.restore(); }
     }
@@ -13702,17 +13729,18 @@
       // lantai beton viaduk di antara kedua jalur
       for (const q of vias) { const v0 = Math.max(s0, q.from), v1 = Math.min(s1, q.to); if (v1 <= v0) continue;
         c.fillStyle = concTop; c.fillRect(X(v0), gy + 0.3 * ppm, X(v1) - X(v0), yo(D.o) - 0.5 * ppm - gy); }
-      const track = (O, ok, isC) => {
+      const track = (O, ok, isC, ph = 7) => {
         const band = (t0, t1, colG, colV, skipV) => { for (let x = s0; x < s1; x += 2) { const e = Math.min(s1, x + 2), m = (x + e) / 2; if (!ok(m)) continue; const v = onV(m); if (v && skipV) continue;
           c.fillStyle = v ? colV : colG; c.beginPath(); c.moveTo(X(x) - 0.5, yo(O(x)) + t0 * ppm); c.lineTo(X(e) + 0.5, yo(O(e)) + t0 * ppm); c.lineTo(X(e) + 0.5, yo(O(e)) + t1 * ppm); c.lineTo(X(x) - 0.5, yo(O(x)) + t1 * ppm); c.closePath(); c.fill(); } };
-        band(-0.62, 0.5, balTop, slab, false); band(0.5, 1.45, balSide, slab, true);
-        c.fillStyle = sleeper; for (let m = Math.ceil(s0 / 1.2) * 1.2; m < s1; m += 1.2) { if (!ok(m)) continue; c.fillRect(X(m), yo(O(m)) - 0.5 * ppm, 0.3 * ppm, 0.8 * ppm); }
-        railsAlong(V, s0, s1, ok, (x) => yo(O(x)), 1.05, isC);
+        if (ph & 1) { band(-0.62, 0.5, balTop, slab, false); band(0.5, 1.45, balSide, slab, true); }
+        if (ph & 2) { c.fillStyle = sleeper; for (let m = Math.ceil(s0 / 1.2) * 1.2; m < s1; m += 1.2) { if (!ok(m)) continue; c.fillRect(X(m), yo(O(m)) - 0.5 * ppm, 0.3 * ppm, 0.8 * ppm); } }
+        if (ph & 4) railsAlong(V, s0, s1, ok, (x) => yo(O(x)), 1.05, isC);
       };
-      // jalur 3 digambar dulu: di wesel tempat jalur 3 menyatu, balas & ujung relnya tertutup rel jalur 2 yang menerus
-      track(dblO3, (x) => dbl3(x) > 0.02, true);
-      if (D.route) track(playerO, (x) => x > D.route.toe - 4 && x < D.route.heel + 4); // wesel penyeberang jalur 1 → jalur 2 menuju stasiun akhir
-      track(dblO, () => true);
+      // wesel tersambung: semua jalur digambar bertahap (balas → bantalan → rel) agar balas jalur lain tidak menutupi rel wesel;
+      // di wesel penyeberang rel jalur 1 digambar ulang di atas balas wesel sehingga percabangannya terbaca utuh
+      const ok3 = (x) => dbl3(x) > 0.02, okX = (x) => !!D.route && x > D.route.toe - 4 && x < D.route.heel + 4;
+      for (const ph of [1, 2, 4]) { track(dblO3, ok3, true, ph); if (D.route) track(playerO, okX, false, ph); track(dblO, () => true, false, ph); }
+      if (D.route) railsAlong(V, s0, s1, okX, () => gy, 1.05, false);
     }
     // wesel jalur 3 di kedua ujung tiap stasiun
     for (const st of allStations()) for (const wx of [st.x - 470, st.x + 190]) { const sx = X(wx); if (sx < -40 || sx > W + 40) continue; const y = yo(dblO(wx));
