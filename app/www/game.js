@@ -2648,7 +2648,7 @@
     const lx = Math.round(best.l) + 'px', ly = Math.round(best.t) + 'px';
     if (el.style.left !== lx || el.style.top !== ly) { el.style.left = lx; el.style.top = ly; el.style.right = 'auto'; }
   }
-  let CAB_BOARD = null; // persegi papan nama stasiun di layar kabin (diisi saat digambar) agar radio/kartu pos tidak menutupinya
+  let CAB_BOARD = null; const BOARD_GLOW = []; // persegi papan nama stasiun di layar kabin (diisi saat digambar) agar radio/kartu pos tidak menutupinya
   function placeRadio() {
     const el = $('radio'), top0 = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0);
     let y = 54 + top0;
@@ -4085,7 +4085,7 @@
     const scr = ui.screens.result;
     const go = () => { const cs = getComputedStyle(scr), avail = window.innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12;
       card.style.maxHeight = (window.innerWidth > 640 ? avail : 9999) + 'px';
-      for (let k = 1; k >= 0.6; k -= 0.04) { card.style.setProperty('--rk', k.toFixed(2)); if (card.scrollHeight <= card.clientHeight + 1) break; } };
+      for (let k = 1; k >= 0.84; k -= 0.04) { card.style.setProperty('--rk', k.toFixed(2)); if (card.scrollHeight <= card.clientHeight + 1) break; } }; // huruf tidak diperkecil di bawah 84%: sisanya bisa digulir
     requestAnimationFrame(() => { go(); requestAnimationFrame(go); });
   }
   window.addEventListener('resize', () => { if (mode === 'result') fitResult(); });
@@ -4499,7 +4499,7 @@
     TFX.bursts = TFX.bursts.filter((b) => b.t < 1);
     c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   }
-  const titleMap = { tab: 'missions', focus: null, t: 0, loco: 'argo' };
+  const titleMap = { tab: 'missions', focus: null, t: 0, loco: 'cakra' }; // garasi dibuka dengan Cakra (sudah bisa dipakai), bukan lokomotif terkunci
   function islandPath(c, pts) {
     const n = pts.length, mid = (i) => [(pts[i][0] + pts[(i + 1) % n][0]) / 2, (pts[i][1] + pts[(i + 1) % n][1]) / 2];
     c.beginPath(); const m0 = mid(n - 1); c.moveTo(m0[0], m0[1]);
@@ -4794,7 +4794,7 @@
     $('briefFacts').innerHTML = `
       <dt>Rute</dt><dd>${R.stations.map((s) => titleCase(s.name)).join(' → ')}</dd>
       <dt>Jarak</dt><dd>${(f.x / 1000).toFixed(1).replace('.', ',')} km · ${m.freight ? 'muat di tambang, bongkar di dermaga' : `${stops.length} pemberhentian`}</dd>
-      ${(() => { const d = m.driver || DRIVER; return `<dt>Masinis</dt><dd class="drv"><span class="drvpic">${PORTRAIT(d.initials) || ''}</span>${d.name}</dd>`; })()}<dt>Kereta</dt><dd>${m.freight ? `Cakra + ${m.wagons} gerbong batu bara` : `${m.loco === 'hst2' ? 'Guntur GT 6001' : m.loco === 'hst' ? 'Kilat G1 KN 5001' : m.loco === 'argo' ? 'Agraveda AV 3801' : m.loco === 'steam' ? 'Lokomotif uap Surya 1912' : 'Cakra'} + ${N_COACH} gerbong ${m.loco === 'hst2' || m.loco === 'hst' ? 'bisnis' : m.loco === 'argo' ? 'eksekutif' : m.loco === 'steam' ? 'wisata' : 'penumpang'}${ROUTE.couple ? ' (+ gerbong kopi di Pasar Kopi Liwa)' : ''}`}</dd>
+      ${(() => { const d = m.driver || DRIVER; return `<dt>Masinis</dt><dd class="drv"><span class="drvpic">${PORTRAIT(d.initials) || ''}</span>${d.name}</dd>`; })()}<dt>Kereta</dt><dd>${m.freight ? `Cakra + ${m.wagons} gerbong batu bara` : `${m.loco === 'hst2' ? (m.livery === 'halilintar' ? 'Halilintar HL 9001' : 'Guntur GT 6001') : m.loco === 'hst' ? 'Kilat G1 KN 5001' : m.loco === 'argo' ? 'Agraveda AV 3801' : m.loco === 'steam' ? 'Lokomotif uap Surya 1912' : 'Cakra'} + ${N_COACH} gerbong ${m.loco === 'hst2' || m.loco === 'hst' ? 'bisnis' : m.loco === 'argo' ? 'eksekutif' : m.loco === 'steam' ? 'wisata' : 'penumpang'}${ROUTE.couple ? ' (+ gerbong kopi di Pasar Kopi Liwa)' : ''}`}</dd>
       <dt>Berangkat</dt><dd>${fmtClock(0)}, ${m.weather}</dd>
       <dt>Jadwal</dt><dd>${stops.map((s) => `${titleCase(s.name)} ${fmtClock(s.sched)}`).join(' · ')}</dd>${m.free ? '<dt>Mode</dt><dd>Santai · tanpa kejadian acak · tidak mengubah bintang & karier</dd>' : ''}<dt${m.free ? ' hidden' : ''}>Lintas</dt><dd${m.free ? ' hidden' : ''}>Kepercayaan ${trustNow()}% · ${trustBest(m.id) ? `nilai terbaikmu di misi ini ${trustBest(m.id)}` : 'misi ini belum menyumbang'}</dd>${m.tutorial || m.free || m.id === '1-1' ? '' : `<dt>Medali</dt><dd class="bmed">${MEDALS.map((q) => `<span title="${q.name}: ${q.tip}">${q.icon}</span>`).join(' ')} <small>+ kejadian acak</small></dd>`}${m.daily ? `<dt>Kondisi hari ini</dt><dd>${m.daily.mods.join(' · ')}</dd>` : ''}`;
     { // sampul misi: ilustrasi adegan + peta rute mini dengan jam tiap stasiun
@@ -6319,7 +6319,9 @@
         const pl = W3(d + 0.11, -6.4, 1), pr = W3(d + 0.11, -3.4, 1), plT = W3(d + 0.11, -6.4, 3.1), prT = W3(d + 0.11, -3.4, 3.1);
         if (pl && pr && plT && prT) { boardPost(c, pl.x, plT.y, pl.y, Math.max(1.2, 0.14 * pl.k), night); boardPost(c, pr.x, prT.y, pr.y, Math.max(1.2, 0.14 * pr.k), night); }
         if (r.x > 0 && l.x < W && lb.y > 0 && l.y < H && r.x - l.x > 40) CAB_BOARD = { l: l.x, r: r.x, t: l.y, b: lb.y, at: performance.now() };
-        stationBoard(c, l.x, l.y, r.x, lb.y, s.name, s.elev, { night, side: [r, W3(D2, -2.7, 4.4), W3(D2, -2.7, 3.1), rb], top: [l, r, W3(D2, -2.7, 4.4), W3(D2, -7.1, 4.4)] });
+        const bo = { night, side: [r, W3(D2, -2.7, 4.4), W3(D2, -2.7, 3.1), rb], top: [l, r, W3(D2, -2.7, 4.4), W3(D2, -7.1, 4.4)] };
+        stationBoard(c, l.x, l.y, r.x, lb.y, s.name, s.elev, bo);
+        if (r.x - l.x > 30) BOARD_GLOW.push([l.x, l.y, r.x, lb.y, s.name, s.elev, bo]); // malam/berkabut: digambar ulang setelah efek warna agar tetap terang (papan menyala dari dalam)
       });
       // marka henti
       if (!pass) add(s.x - x0, () => {
@@ -7514,6 +7516,7 @@
     if (HSTCAB && !inTun && !night && !storm) drawHstLight(c, { hy, p, pan, st, sun: sunPos(Vs) });
     if (!inTun && !night && !storm) drawFlare(c, sunPos(Vs), HSTCAB ? 0.8 : 0.85, st.v, x0, hy);
     applyGrade(c, { gy: hy + EH * f / 40, ppm: f / 40, tf: inTun ? 1 : 0, cab: true, night, storm, sun: SUN });
+    if (BOARD_GLOW.length) { const fgB = fogAt(x0 + 40); if (night || fgB > 0.2 || storm) { c.save(); c.globalAlpha = night ? 0.88 : 0.72; for (const a of BOARD_GLOW) stationBoard(c, a[0], a[1], a[2], a[3], a[4], a[5], { ...a[6], night: true }); c.restore(); } BOARD_GLOW.length = 0; }
     cabZoomBlur(c, cx - Math.tan(clamp(CAB_LOOK, -1.2, 1.2)) * f, hy, inTun || !MBLUR.on ? 0 : Math.min(1.25, 0.5 * fov2 + 0.3 * smooth(200, 300, st.v * 3.6)) * Math.max(0, 1 - Math.abs(CAB_LOOK) / 0.55)); // pusat kabur = titik hilang arah laju (bergeser saat menoleh) // kabur gerak radial benda dekat di tepi pandangan
     // ---- kabin: kaca depan, pilar, dasbor ----
     if (CAB_FULL) { // layar penuh: tanpa wiper, bingkai & dasbor; saat hujan tetap ada tetes di kaca yang terdorong angin ke atas & ke samping
@@ -17067,12 +17070,17 @@ c.restore();
       c.fillStyle = g; c.fillRect(0, gy - 60, W, 80);
     }
     if (f > 0.01) {
-      const fx = X(st.x);
+      const fx = X(st.x), fc = V.night ? '86,96,118' : '214,222,224'; // malam: kabut kelabu kebiruan gelap (bukan putih susu yang memudarkan semua)
       const g = c.createLinearGradient(0, 0, W, 0);
-      g.addColorStop(0, `rgba(214,222,224,${0.35 * f})`);
-      g.addColorStop(clamp(fx / W, 0, 1), `rgba(214,222,224,${0.55 * f})`);
-      g.addColorStop(1, `rgba(214,222,224,${0.95 * f})`);
-      c.fillStyle = g; c.fillRect(0, 0, W, H);
+      g.addColorStop(0, `rgba(${fc},${0.35 * f})`);
+      g.addColorStop(clamp(fx / W, 0, 1), `rgba(${fc},${0.55 * f})`);
+      g.addColorStop(1, `rgba(${fc},${0.95 * f})`);
+      c.fillStyle = g;
+      // kereta pemain paling dekat kamera: kabut di atas rangkaian jauh lebih tipis agar kereta tetap jelas (tidak tampak transparan)
+      const TS = CINE.raw && mode === 'play' && st === S ? CINE.raw : null; // koordinat sebelum zoom sinematik (sama dengan kanvas ini)
+      if (TS) { const pad = 6; c.save(); c.beginPath(); c.rect(0, 0, W, H); c.rect(TS.x0 - pad, TS.top - pad, TS.x1 - TS.x0 + 2 * pad, TS.bottom - TS.top + 2 * pad); c.clip('evenodd'); c.fillRect(0, 0, W, H); c.restore();
+        c.save(); c.globalAlpha = 0.32; c.fillRect(TS.x0 - pad, TS.top - pad, TS.x1 - TS.x0 + 2 * pad, TS.bottom - TS.top + 2 * pad); c.restore(); }
+      else c.fillRect(0, 0, W, H);
       // sorot lampu depan (kereta listrik/cepat: satu berkas lembut di drawSoftHeadlight, tidak digandakan di sini)
       if (!ELEC()) { c.save(); c.globalCompositeOperation = 'lighter';
       const lx = V.bx(st.x + 0.3), ly = gy - trainH(3.9) * ppm + V.bdy(st.x);

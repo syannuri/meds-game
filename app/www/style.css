@@ -1471,3 +1471,19 @@ body.cabfull #lever { background-color: rgba(8, 12, 18, 0.45); border-radius: 22
   #screenTitle .title-left { padding-bottom: 22px; }
   #screenTitle .copyright { bottom: max(6px, env(safe-area-inset-bottom)); font-size: 10px; }
 }
+/* layar hasil: rincian bisa digulir (huruf tidak mengecil terlalu jauh), tombol selalu sebaris & konsisten */
+#screenResult #resCard { overflow-y: auto !important; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(242, 196, 90, 0.5) transparent; }
+#screenResult .btn-row { flex-wrap: nowrap; gap: 8px; }
+#screenResult .btn-row .btn { white-space: nowrap; padding: 10px 14px; font-size: clamp(13px, 3.6vh, 16px); min-width: 0; }
+/* briefing: judul kecil dibagi seimbang agar nama panggilan tidak sendirian di baris kedua */
+#screenBrief .eyebrow { text-wrap: balance; }
+/* layar "putar ponsel" (potret): latar ilustrasi 3D pembuka, kartu kaca berbingkai emas, logo emas */
+#rotate { background: linear-gradient(180deg, rgba(5, 9, 16, 0.55), rgba(5, 9, 16, 0.86)), url(pembuka.jpg) 72% 50% / cover no-repeat, var(--night); }
+#rotate .rot-card { max-width: 340px; padding: 26px 22px 22px; border-radius: 20px; background: linear-gradient(180deg, rgba(14, 18, 26, 0.72), rgba(7, 10, 15, 0.82)); border: 1px solid rgba(242, 196, 90, 0.55);
+  box-shadow: 0 0 26px rgba(255, 170, 60, 0.18), 0 20px 44px rgba(0, 0, 0, 0.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+#rotate .rot-logo { display: flex; flex-direction: column; align-items: center; margin-bottom: 18px; font-family: "Cinzel", Georgia, serif; font-weight: 900; text-transform: uppercase; line-height: 1; }
+#rotate .rot-logo small { font-size: 13px; letter-spacing: 0.7em; margin-right: -0.7em; color: #f4efe2; }
+#rotate .rot-logo b { font-size: 34px; letter-spacing: 0.06em; margin-top: 4px; background: linear-gradient(180deg, #fff1c4, #f2c45a 55%, #c98a1e); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#rotate .phone { border-color: #f2c45a; box-shadow: 0 0 14px rgba(242, 196, 90, 0.35); }
+#rotate p { color: #f4efe2; }
+#rotate .btn { border-color: rgba(242, 196, 90, 0.6); }
