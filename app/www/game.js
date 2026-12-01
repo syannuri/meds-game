@@ -6365,8 +6365,14 @@
       }
       // keramaian penumpang di peron kiri setiap stasiun (berdiri berkelompok, berkoper, berjalan)
       if (!MIS.freight) { const dB = s.x + 13 - x0, bL = !s.futur && dB > 1 ? W3(dB, -7.3, 4.6) : null, bR = bL ? W3(dB, -2.5, 3.0) : null; // papan nama: penumpang yang menutupinya di layar tidak digambar
-        for (const pp of stationCrowd(s, pass)) { const d = pp.cx - x0; if (d < 7 || d > Math.min(FAR, 90)) continue; const o = -2.95 - pp.z * 4.7; // terlalu dekat kamera: tampak raksasa & menutupi panel kecepatan, tidak digambar
-        add(d, () => { const q = W3(d, o, 1); if (!q || q.k <= 1.2) return; if (bL && bR && d < dB + 0.5) { const w = 0.45 * q.k; if (q.x + w > bL.x && q.x - w < bR.x && q.y - 1.95 * q.k < bR.y) return; } crowdPax(c, q.x, q.y, q.k * 1.0, pp); }); } }
+        for (const pp of stationCrowd(s, pass)) { const d = pp.cx - x0; if (d < 5 || d > Math.min(FAR, 90)) continue; const o = -2.95 - pp.z * 4.7; // terlalu dekat kamera: memudar (5–10 m), tidak hilang mendadak
+        add(d, () => { const q = W3(d, o, 1); if (!q || q.k <= 1.2) return;
+          let hide = false; if (bL && bR && d < dB + 0.5) { const w = 0.45 * q.k; hide = q.x + w > bL.x && q.x - w < bR.x && q.y - 1.95 * q.k < bR.y; } // di depan papan nama: memudar halus
+          const now = performance.now(), dtB = Math.min(0.1, (now - (pp._bt || now)) / 1000); pp._bt = now; pp._bf = clamp((pp._bf === undefined ? (hide ? 0 : 1) : pp._bf) + (hide ? -1 : 1) * dtB * 3, 0, 1);
+          const fade = pp._bf * clamp((d - 5) / 5, 0, 1) * (pp.edgeA === undefined ? 1 : pp.edgeA); if (fade < 0.02) return;
+          // arah hadap di kabin: berjalan sejajar rel = menjauh (π) / mendekat (0); berdiri = serong menghadap rel di kanan
+          const face = pp.moving ? (pp.dir > 0 ? Math.PI : 0) : (pp.dir > 0 ? Math.PI * 0.72 : Math.PI * 0.28);
+          const a0 = pp.alpha; pp.alpha = fade; crowdPax(c, q.x, q.y, q.k * 1.0, pp, face); pp.alpha = a0; }); } }
       // papan nama stasiun modern 3D (sama dengan tampilan samping): muka, sisi tebal menghadap rel, sisi atas, dua tiang pipa
       if (!s.futur) add(s.x + 13 - x0, () => {
         const d = s.x + 13 - x0, D2 = d + 0.22, l = W3(d, -7.1, 4.4), r = W3(d, -2.7, 4.4), lb = W3(d, -7.1, 3.1), rb = W3(d, -2.7, 3.1);
@@ -6392,7 +6398,12 @@
           if (pp.state === 'in' || pp.state === 'step' || pp.state === 'out') return;
           const d = pp.x - x0; if (d < 2) return;
           const o = 2.4 + pp.z * 4.2;
-          add(d, () => { const q = W3(d, o, 1); if (q && q.k > 1.2) { paxSetLight(night, kL > 0.3 || MIS.dusk, -0.5); paxDraw(c, q.x, q.y, q.k * 1.1, pp, cr.paddle, pp.moving ? (pp.dir > 0 ? Math.PI : 0) : -(0.7 + 0.5 * hash((pp.seed || 0) * 2.3))); } }); // menghadap rel (kiri), atau berjalan menjauh/mendekat
+          add(d, () => { const q = W3(d, o, 1); if (!q || q.k <= 1.2) return; paxSetLight(night, kL > 0.3 || MIS.dusk, -0.5);
+            // arah hadap = arah jalan sebenarnya (0 menghadap kamera, π membelakangi, ±π/2 ke samping layar) agar langkah selaras dengan gerak, tidak meluncur
+            const face = pp.moving && pp.mvx !== undefined ? Math.atan2(pp.mvz || 0, -(pp.mvx || 0)) : pp.moving ? (pp.dir > 0 ? Math.PI : 0) : -(0.7 + 0.5 * hash((pp.seed || 0) * 2.3));
+            const now = performance.now(); if (!pp._cab0) pp._cab0 = now; // muncul perlahan (penumpang turun), memudar saat berjalan keluar pandangan dekat kamera
+            const fade = clamp((d - 2) / 5, 0, 1) * clamp((now - pp._cab0) / 600, 0, 1), a0 = pp.alpha; if (fade < 0.02) return;
+            pp.alpha = (a0 === undefined ? 1 : a0) * fade; paxDraw(c, q.x, q.y, q.k * 1.1, pp, cr.paddle, face); pp.alpha = a0; });
         });
       }
     });
@@ -11787,7 +11798,7 @@
     const dx = tx - p.x, dz = (tz - p.z) * 4, dist = Math.hypot(dx, dz);
     if (dist < 0.05) { p.moving = false; return true; }
     const sp = Math.min(speed * dt * (dist < 0.4 ? 0.6 : 1), dist);
-    p.x += (dx / dist) * sp; p.z += (dz / dist) * sp / 4;
+    p.x += (dx / dist) * sp; p.z += (dz / dist) * sp / 4; p.mvx = dx / dist; p.mvz = dz / dist; // arah jalan sebenarnya (maju & menyamping) untuk arah hadap di kabin
     if (Math.abs(dx) > 0.02) p.dir = Math.sign(dx);
     const before = Math.floor(p.ph / Math.PI);
     p.ph += sp * 3.2; p.moving = true;
@@ -12774,17 +12785,17 @@
         for (let m = 0; m < size && k < N; m++) { const seed = seed0 + m * 3.1 + 0.5, x0 = cx + (m - (size - 1) / 2) * (0.6 + hash(seed + 9.1) * 0.15), z = clamp(z0 + (m % 2 ? 0.08 : -0.05) + (m === 2 ? 0.14 : 0), 0.05, 0.98);
           L.push(mk(seed, x0, z, false, x0 < cx ? 1 : x0 > cx ? -1 : (hash(seed) < 0.5 ? -1 : 1))); k++; } } } // anggota kelompok saling berhadapan
     const t = performance.now() / 1000, a = s.x - 92, span = 110;
-    for (const pp of L) { if (pp.walk) { const u = (((pp.x0 - a + pp.v * t) % span) + span) % span; pp.cx = a + u; pp.moving = true; pp.dir = Math.sign(pp.v); pp.ph = t * Math.abs(pp.v) * 5.2 + pp.seed; }
-      else { pp.cx = pp.x0; pp.moving = false; pp.ph = 0; } }
+    for (const pp of L) { if (pp.walk) { const u = (((pp.x0 - a + pp.v * t) % span) + span) % span; pp.cx = a + u; pp.moving = true; pp.dir = Math.sign(pp.v); pp.ph = t * Math.abs(pp.v) * 3.2 + pp.seed; pp.edgeA = clamp(Math.min(u, span - u) / 6, 0, 1); } // fase langkah = jarak tempuh (tidak tergelincir); memudar di ujung putaran peron
+      else { pp.cx = pp.x0; pp.moving = false; pp.ph = 0; pp.edgeA = 1; } }
     return L.slice().sort((p1, p2) => p2.z - p1.z);
   }
   const heriCrowd = (s) => stationCrowd(s, false);
   // satu penumpang keramaian + koper beroda di sisinya (skala sc = piksel per meter)
-  function crowdPax(c, x, y, sc, pp) {
+  function crowdPax(c, x, y, sc, pp, faceAng) {
     if (pp.bag && !pp.moving) { const bx = x + pp.dir * 0.34 * sc, w = 0.34 * sc, h = 0.55 * sc; c.fillStyle = pp.bagC; roundRect(c, bx - w / 2, y - h, w, h, 0.05 * sc); c.fill();
       c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(bx - w / 2 + 0.04 * sc, y - h + 0.06 * sc, w * 0.18, h - 0.12 * sc); c.strokeStyle = '#8a8f96'; c.lineWidth = Math.max(1, 0.03 * sc); c.beginPath(); c.moveTo(bx - 0.08 * sc, y - h); c.lineTo(bx - 0.08 * sc, y - h - 0.32 * sc); c.lineTo(bx + 0.08 * sc, y - h - 0.32 * sc); c.lineTo(bx + 0.08 * sc, y - h); c.stroke();
       c.fillStyle = '#1a1a1e'; c.beginPath(); c.arc(bx - w * 0.32, y - 0.02 * sc, Math.max(0.8, 0.04 * sc), 0, 7); c.arc(bx + w * 0.32, y - 0.02 * sc, Math.max(0.8, 0.04 * sc), 0, 7); c.fill(); }
-    paxDraw(c, x, y, sc, pp, null);
+    paxDraw(c, x, y, sc, pp, null, faceAng);
     if (pp.bag && pp.moving) { const bx = x - pp.dir * 0.45 * sc, w = 0.32 * sc, h = 0.52 * sc; c.fillStyle = pp.bagC; roundRect(c, bx - w / 2, y - h, w, h, 0.05 * sc); c.fill(); c.strokeStyle = '#8a8f96'; c.lineWidth = Math.max(1, 0.03 * sc); c.beginPath(); c.moveTo(bx, y - h); c.lineTo(x - pp.dir * 0.12 * sc, y - 0.78 * sc); c.stroke(); } // koper ditarik
   }
   // stasiun warisan Sukamaju (gaya Indische): aula tengah tinggi berjendela lengkung raksasa, gevel lengkung berjam, kubah berlentera & menara kembar,
@@ -13299,7 +13310,7 @@
         person(c, px, gy - 1.3 * ppm + wave, ppm, k + i * 13, { basket: (s.traders || s.travelers) && hash(k + 3.3) < 0.6, umbrella: s.umbrellas && hash(k + 1.7) < 0.75 });
       }
       if (s.bening) kioskSide(V, s);
-      if (!MIS.freight) for (const pp of stationCrowd(s, pass)) { const sx = X(pp.cx); if (sx < -30 || sx > W + 30) continue; crowdPax(c, sx, gy - (1.14 + pp.z * 0.56) * ppm, ppm * (1.02 - pp.z * 0.08), pp); }
+      if (!MIS.freight) for (const pp of stationCrowd(s, pass)) { const sx = X(pp.cx); if (sx < -30 || sx > W + 30) continue; if (pp.edgeA !== undefined && pp.edgeA < 0.02) continue; const a0 = pp.alpha; pp.alpha = pp.edgeA === undefined ? 1 : pp.edgeA; crowdPax(c, sx, gy - (1.14 + pp.z * 0.56) * ppm, ppm * (1.02 - pp.z * 0.08), pp); pp.alpha = a0; }
     });
     c.textAlign = 'start'; c.textBaseline = 'alphabetic';
   }
