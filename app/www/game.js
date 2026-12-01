@@ -5894,7 +5894,7 @@
         // jalur ganda: pohon di kanan bergeser ke luar jalur 2/3 (tidak tumbuh di antara rel, sama seperti tampilan luar)
         const o = (side > 0 && ROUTE.rival ? 23 + hash(i * 2.1) * 16 : side * (8 + hash(i * 2.1) * 26)) + (side > 0 && DBc ? dblO3(wd) : 0) + (side > 0 && ROUTE.meet ? 10 * meetK(wd) : 0); // persilangan: pohon kanan tidak tumbuh di jalur 2
         if (nearStation(wd) && side < 0 && Math.abs(o) < 22) continue;
-        if (side < 0 && ROUTE.stations.some((g) => (g.grand || g.grandJ || g.shed || g.heri || g.bening || g.modern) && wd > g.x - 140 && wd < g.x + (g.shed ? 90 : 45))) continue;
+        if (side < 0 && ROUTE.stations.some((g) => (g.grand || g.grandJ || g.shed || g.heri || g.bening || g.modern) && wd > g.x - 140 && wd < g.x + 45)) continue;
         if (ROUTE.yard && (ROUTE.yard.rev ? wd - ROUTE.yard.at > -250 && wd - ROUTE.yard.at < 240 : wd > -230 && wd < 250) && Math.abs(o) < 34) continue; // area depo: jalur simpan & gedung dipo, tanpa pohon // halaman terminal megah terbuka (tidak tertutup pohon)
         if (inBrW(wd, 12)) continue;
         if (side > 0 && ROUTE.rival && ROUTE.tunnel && wd > ROUTE.tunnel.from - 30 && wd < ROUTE.tunnel.to + 20) continue; // jalan raya: pohon kanan tumbuh di luar trotoar (jalur hijau), bukan di aspal; tidak menutupi mulut terowongan jalan
@@ -6069,7 +6069,7 @@
         });
       } else if (s.shed) { // hanggar stasiun klasik (acuan video intro Argo Senja): dinding bata berarkade di kedua sisi, atap rangka baja melengkung
         // berskylight kaca di puncak, lampu gantung, dan layar kaca kipas setengah lingkaran di mulut hanggar
-        const sA = s.x - 104, sB = s.x + 72, oL = -12.5, oR = DBc ? DBc.t3 + 3.4 : 10.5, oc = (oL + oR) / 2, rw = (oR - oL) / 2, hs = 7.6, hr = DBc ? 7.4 : 6.2, NA = 14, BAY = 8;
+        const sA = s.x - 104, sB = s.x + PLAT_TO + 4, oL = -12.5, oR = DBc ? DBc.t3 + 3.4 : 10.5, oc = (oL + oR) / 2, rw = (oR - oL) / 2, hs = 7.6, hr = DBc ? 7.4 : 6.2, NA = 14, BAY = 8;
         const brick = dk(mix('#8a4a32', '#a85d3e', p)), brickD = dk(mix('#6e3a27', '#874a31', p)), stoneT = dk(mix('#c9b48e', '#e2cfa8', p)), steel = dk('#3a3531'), steelL = dk('#57504a');
         const glow = kL > 0.05 ? mix('#3a3a44', '#ffcf86', clamp(kL * 1.1, 0, 1)) : mix('#e8c48a', '#fff0cf', 0.4); // jendela arkade: cahaya senja dari luar
         const sky = kL > 0.3 ? `rgba(255,214,150,${(0.25 + 0.2 * kL).toFixed(3)})` : 'rgba(255,240,214,0.82)';
@@ -11023,7 +11023,7 @@
   const nearUnderpass = (x, d) => (ROUTE.underpasses || []).some((u) => Math.abs(x - u.x) < d);
   const nearCrossing = (x, d) => ROUTE.crossings.some((cr) => Math.abs(x - cr.x) < d) || (ROUTE.underpasses || []).some((u) => Math.abs(x - u.x) < d);
   const nearTunnel = (x) => !!ROUTE.tunnel && x > ROUTE.tunnel.from - 75 && x < ROUTE.tunnel.to + 75;
-  function nearStation(x) { return allStations().some((s) => x > s.x - 95 && x < s.x + (s.shed ? 80 : 25)); }
+  function nearStation(x) { return allStations().some((s) => x > s.x - 95 && x < s.x + (s.shed ? 34 : 25)); }
 
   // ---------- pohon detail: kelapa, pisang, pohon rindang (cahaya dari kanan-atas) ----------
   // pepohonan campuran dataran tinggi (misi bersawah di Sumatra): pohon rindang, cemara gunung, flamboyan berbunga, rumpun bambu, kelapa, pisang
@@ -12594,7 +12594,7 @@
   function shedStation(V, s) {
     const { c, ppm, gy, X } = V, by = gy - 1.0 * ppm, py = (m) => by - m * ppm;
     const kL = V.night ? 1 : MIS.dayCycle ? smooth(0.36, 0.12, V.p) : V.lit ? 0.8 : 0, dk = (col, k = 0.5) => mix(col, '#2a2638', k * kL);
-    const A = s.x - 104, B = s.x + 72, xa = X(A), xb = X(B); if (xb < -40 || xa > W + 40) return;
+    const A = s.x - 104, B = s.x + PLAT_TO + 4, xa = X(A), xb = X(B); if (xb < -40 || xa > W + 40) return;
     const brick = dk('#9a5638'), brickD = dk('#74402a'), stone = dk('#d9c49c'), steel = dk('#3b3531', 0.3), BAY = 8, HS = 12.4, cxV = W / 2;
     const glow = kL > 0.05 ? mix('#3a3a44', '#ffcf86', clamp(kL * 1.1, 0, 1)) : '#f4d49a';
     c.save();
@@ -12858,11 +12858,12 @@
     const { c, ppm, gy, X, st } = V;
     const list = ROUTE.stations.map((s, i) => [s, i, false]).concat((ROUTE.passStations || []).map((s, i) => [s, 10 + i, true]));
     list.forEach(([s, i, pass]) => {
-      const a = X(s.x - 95), b = X(s.x + 25);
+      const a = X(s.x - (s.shed ? 104 : 95)), b = X(s.x + 25);
+      if (s.shed && X(s.x + 30) > -60 && a < W + 60) shedStation(V, s); // hanggar dicek terpisah dengan jangkauan penuhnya (rusuk atap menjorok keluar), tidak hilang mendadak
       if (b < -50 || a > W + 50) return;
       if (s.yard) return; // depo: tanpa peron & bangunan stasiun (lihat drawYard)
       // bangunan stasiun warisan: paviliun tengah berjam, sayap berjendela lengkung, atap joglo (Jawa) / gonjong (Sumatra)
-      if (s.futur) futurStation(V, s); else if (s.modern) modernStation(V, s); else if (s.grand) grandStation(V, s); else if (s.shed) shedStation(V, s); else if (s.grandJ) { joglostation(V, s); stationCanopy(V, s); } else if (s.heri) { heriStation(V, s); stationCanopy(V, s); } else if (s.bening) { beningStation(V, s); stationCanopy(V, s); } else { stationBuilding(V, X(s.x - 48), gy - 1.0 * ppm, s);
+      if (s.futur) futurStation(V, s); else if (s.modern) modernStation(V, s); else if (s.grand) grandStation(V, s); else if (s.shed) { /* hanggar sudah digambar di atas */ } else if (s.grandJ) { joglostation(V, s); stationCanopy(V, s); } else if (s.heri) { heriStation(V, s); stationCanopy(V, s); } else if (s.bening) { beningStation(V, s); stationCanopy(V, s); } else { stationBuilding(V, X(s.x - 48), gy - 1.0 * ppm, s);
       stationCanopy(V, s); }
       if (MIS.lebaran) {
         // ketupat bergantung di kanopi dan spanduk Lebaran
