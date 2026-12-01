@@ -4740,6 +4740,7 @@
         ${misArt(id)}<span class="tbody"><em class="tbab">${(m.chapter || '').replace(/^Babak (\d) · /, 'Babak $1 · ')}</em><b title="${m.title}">${m.nick || m.title}</b><small>${m.title} · ${route}</small>${stars}${(() => { const md = medalsOf(id); return md.length ? `<span class="tmedals" title="Medali tantangan">${MEDALS.filter((q) => md.includes(q.k)).map((q) => q.icon).join('')}</span>` : ''; })()}${ahli.includes(id) ? '<span class="tahli" title="Masinis Ahli">AHLI</span>' : ''}</span>
       </button></li>`;
     }).join('');
+    { const ml = $('missionList'); ml.style.setProperty('--tcols', Math.max(1, Math.ceil(ml.children.length / 2))); } // kolom carousel mengikuti jumlah kartu (2 baris), kartu terakhir tidak terlempar ke baris tersembunyi
     // carousel: geser ke misi berikutnya agar langsung terlihat
     requestAnimationFrame(() => { const L = $('missionList'), nx = L && L.querySelector('.ticket.next'); if (L && nx && L.scrollWidth > L.clientWidth) { const li = nx.closest('li'); L.scrollLeft = Math.max(0, li.offsetLeft - L.clientWidth * 0.35); } });
     const anyPlayed = MISSION_ORDER.some((id) => bestOf(id) > 0);
@@ -6265,7 +6266,7 @@
           Fq(k0, k1, oBk, 1, 3.0, dk('#7a4a2a')); { const kk = (W3(kd, oBk, 2) || { k: 1 }).k; if (kk > 3) for (let m = k0 + 0.35; m < k1; m += 0.35) { const a0 = W3(m, oBk + 0.01, 1), a1 = W3(m, oBk + 0.01, 3.0); if (a0 && a1) { c.strokeStyle = dk('#5e3820'); c.lineWidth = 1; c.beginPath(); c.moveTo(a0.x, a0.y); c.lineTo(a1.x, a1.y); c.stroke(); } } } // dinding papan
           for (const hh of [2.2, 2.75]) { Fq(k0 + 0.3, k1 - 0.3, oBk + 0.05, hh - 0.06, hh, dk('#a8693c')); for (let k = 0; k < 7; k++) { const j = W3(k0 + 0.6 + k * 0.6, oBk + 0.1, hh); if (j) { c.fillStyle = ['#e8b84a', '#c94a2a', '#f2e6c8', '#6a9a4a'][k % 4]; c.fillRect(j.x - 0.12 * j.k, j.y - 0.32 * j.k, 0.24 * j.k, 0.32 * j.k); } } } // rak & toples
           { const t = tNow, b0 = W3(kd + 1.2, -5.3, 2.05); if (b0) { c.fillStyle = '#b9bcbf'; c.fillRect(b0.x - 0.45 * b0.k, b0.y - 0.65 * b0.k, 0.9 * b0.k, 0.65 * b0.k); for (let q = 0; q < 4; q++) { const ph = (t * 0.4 + q / 4) % 1, r = (0.2 + ph * 0.6) * b0.k; c.fillStyle = `rgba(245,245,245,${(0.35 * (1 - ph)).toFixed(3)})`; c.beginPath(); c.arc(b0.x + Math.sin(t + q) * 0.15 * b0.k, b0.y - (0.9 + ph * 1.6) * b0.k, r, 0, 7); c.fill(); } } }
-          // (tanpa orang di tampilan kabin)
+          { const q = W3(kd - 0.6, -5.4, 1); if (q) paxDraw(c, q.x, q.y, q.k * 0.95, { kind: 'hijab', seed: 77, shirt: '#c0602f', pants: '#3c4a5c', skin: '#a8704a', hijab: '#2f6b4a', dir: -1, alpha: 1, ph: 0, moving: false }, null); }
           Fq(k0, k1, oF, 1, 2.05, dk('#8a5634')); quad(W3(k0, oF, 2.05), W3(k1, oF, 2.05), W3(k1, oF - 0.5, 2.05), W3(k0, oF - 0.5, 2.05), dk('#a8693c'));
           for (let k = 0; k < 5; k++) { const g = W3(k0 + 0.6 + k * 0.5, oF - 0.25, 2.12); if (g) { c.fillStyle = ['#e8b84a', '#c0602f', '#7aa04a', '#f2e6c8', '#a8452a'][k]; c.beginPath(); c.ellipse(g.x, g.y, Math.max(1, 0.16 * g.k), Math.max(1, 0.08 * g.k), 0, 0, 7); c.fill(); } }
           for (let k = 0; k < 7; k++) { const e1 = k0 - 0.3 + k * 0.8, e2 = e1 + 0.8; quad(W3(e1, oF + 0.6, 3.5), W3(e2, oF + 0.6, 3.5), W3(e2, oBk - 0.2, 4.2), W3(e1, oBk - 0.2, 4.2), k % 2 ? dk('#f4efe2') : dk('#d9502f')); } // atap kain belang
@@ -6293,8 +6294,9 @@
           }); }
       }
       // keramaian penumpang di peron kiri setiap stasiun (berdiri berkelompok, berkoper, berjalan)
-      if (false) for (const pp of stationCrowd(s, pass)) { const d = pp.cx - x0; if (d < 2.2 || d > Math.min(FAR, 90)) continue; const o = -2.95 - pp.z * 4.7;
-        add(d, () => { const q = W3(d, o, 1); if (q && q.k > 1.2) crowdPax(c, q.x, q.y, q.k * 1.0, pp); }); }
+      if (!MIS.freight) { const dB = s.x + 13 - x0, bL = !s.futur && dB > 1 ? W3(dB, -7.3, 4.6) : null, bR = bL ? W3(dB, -2.5, 3.0) : null; // papan nama: penumpang yang menutupinya di layar tidak digambar
+        for (const pp of stationCrowd(s, pass)) { const d = pp.cx - x0; if (d < 2.2 || d > Math.min(FAR, 90)) continue; const o = -2.95 - pp.z * 4.7;
+        add(d, () => { const q = W3(d, o, 1); if (!q || q.k <= 1.2) return; if (bL && bR && d < dB + 0.5) { const w = 0.45 * q.k; if (q.x + w > bL.x && q.x - w < bR.x && q.y - 1.95 * q.k < bR.y) return; } crowdPax(c, q.x, q.y, q.k * 1.0, pp); }); } }
       // papan nama stasiun modern 3D (sama dengan tampilan samping): muka, sisi tebal menghadap rel, sisi atas, dua tiang pipa
       if (!s.futur) add(s.x + 13 - x0, () => {
         const d = s.x + 13 - x0, D2 = d + 0.22, l = W3(d, -7.1, 4.4), r = W3(d, -2.7, 4.4), lb = W3(d, -7.1, 3.1), rb = W3(d, -2.7, 3.1);
@@ -6312,7 +6314,7 @@
       });
       // calon penumpang di peron kanan
       const si = ROUTE.stations.indexOf(s), cr = si >= 0 ? crowds.get(si) : null;
-      if (cr && false) { // tanpa orang di tampilan kabin
+      if (cr) {
         cr.people.concat([cr.ppka]).forEach((pp) => {
           if (pp.state === 'in' || pp.state === 'step' || pp.state === 'out') return;
           const d = pp.x - x0; if (d < 2) return;
@@ -6492,7 +6494,7 @@
                   path(sh); c.fillStyle = g; c.fill();
                   c.save(); path(sh); c.clip();
                   if (lit > 0) { const lg = c.createLinearGradient(0, top.y, 0, bot.y); lg.addColorStop(0, `rgba(255,228,170,${(0.55 * lit).toFixed(3)})`); lg.addColorStop(0.3, `rgba(255,206,140,${(0.32 * lit).toFixed(3)})`); lg.addColorStop(1, `rgba(120,90,60,${(0.2 * lit).toFixed(3)})`); c.fillStyle = lg; c.fillRect(Math.min(top.x, bot.x) - 400, top.y, 2000, bot.y - top.y); } // lampu plafon kabin menyala
-                  if (false) for (let q = 0; q < 2; q++) { const hx = d1 + 0.5 + q * 0.75, h0 = P(hx - 0.13, 1.457, 2.42), h1 = P(hx + 0.13, 1.457, 2.42), h2 = P(hx + 0.11, 1.457, 2.72), h3 = P(hx - 0.11, 1.457, 2.72); if (h0 && h1 && h2 && h3) { c.fillStyle = `rgba(18,22,28,${(0.45 - 0.15 * lit).toFixed(3)})`; c.beginPath(); c.moveTo(h0.x, h0.y); c.lineTo(h1.x, h1.y); c.lineTo(h2.x, h2.y); c.lineTo(h3.x, h3.y); c.closePath(); c.fill(); } } // siluet sandaran kursi
+                  if (top.k > 3) for (let q = 0; q < 2; q++) { const hx = d1 + 0.5 + q * 0.75, h0 = P(hx - 0.13, 1.457, 2.42), h1 = P(hx + 0.13, 1.457, 2.42), h2 = P(hx + 0.11, 1.457, 2.72), h3 = P(hx - 0.11, 1.457, 2.72); if (h0 && h1 && h2 && h3) { c.fillStyle = `rgba(18,22,28,${(0.45 - 0.15 * lit).toFixed(3)})`; c.beginPath(); c.moveTo(h0.x, h0.y); c.lineTo(h1.x, h1.y); c.lineTo(h2.x, h2.y); c.lineTo(h3.x, h3.y); c.closePath(); c.fill(); } } // siluet sandaran kursi
                   const ph = (((m - x0) * 0.11 + (pk.moving ? pk.nose * 0.02 : 0)) % 1 + 1) % 1, gx = d1 - 0.6 + ph * 3; // kilau miring bergeser
                   const g0 = P(gx, 1.458, 3.35), g1 = P(gx + 0.35, 1.458, 3.35), g2 = P(gx - 0.25, 1.458, 2.38), g3 = P(gx - 0.6, 1.458, 2.38);
                   if (g0 && g1 && g2 && g3) { c.fillStyle = `rgba(255,255,255,${(0.16 + 0.12 * SUNK).toFixed(3)})`; c.beginPath(); c.moveTo(g0.x, g0.y); c.lineTo(g1.x, g1.y); c.lineTo(g2.x, g2.y); c.lineTo(g3.x, g3.y); c.closePath(); c.fill(); }

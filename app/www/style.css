@@ -1059,7 +1059,7 @@ body.cabfull #lever { background-color: rgba(8, 12, 18, 0.45); border-radius: 22
 .drvpic svg { width: 100%; height: 100%; display: block; }
 
 /* ===== KARTU MISI BESAR: carousel 2 baris, kartu landscape bergambar penuh ===== */
-#screenTitle .tickets { display: grid; grid-template-columns: repeat(8, clamp(150px, 31%, 230px)); grid-template-rows: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; gap: 10px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: none; scroll-padding: 10px;
+#screenTitle .tickets { display: grid; grid-template-columns: repeat(var(--tcols, 9), clamp(150px, 31%, 230px)); grid-template-rows: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; gap: 10px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: none; scroll-padding: 10px;
   overscroll-behavior-x: contain; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-right: 10px; }
 #screenTitle .tickets::-webkit-scrollbar { display: none; }
 #screenTitle .tickets li, #screenTitle .tickets li.tut { grid-column: auto; grid-row: auto; display: flex; min-height: 0; scroll-snap-align: start; }
@@ -1099,7 +1099,7 @@ body.cabfull #lever { background-color: rgba(8, 12, 18, 0.45); border-radius: 22
 /* petunjuk geser */
 #screenTitle .title-right { position: relative; }
 
-@media (max-height: 400px) { #screenTitle .tickets { gap: 8px; grid-template-columns: repeat(8, clamp(140px, 30%, 210px)); } }
+@media (max-height: 400px) { #screenTitle .tickets { gap: 8px; grid-template-columns: repeat(var(--tcols, 9), clamp(140px, 30%, 210px)); } }
 
 /* swipe ringan: kartu tidak dianimasikan saat digeser, lapisan GPU sendiri */
 #screenTitle .tickets li { contain: layout paint; }
