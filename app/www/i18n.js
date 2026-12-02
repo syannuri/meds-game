@@ -602,6 +602,8 @@
 "Surya 1912 menarik kereta wisata ke Bukit Kopen. Tarik pelan, cegah selip, tiup peluit di perlintasan, isi air di Sendang.": "Surya 1912 hauls the tourist train to Bukit Kopen. Pull gently, avoid slipping, whistle at crossings, take water at Sendang.",
 "KA Cepat Garuda sudah lewat. Jalur 2 kembali kosong.": "Garuda high-speed train has passed. Track 2 is clear again.",
 "Salam klakson terbalas! Masinis Garuda melambai dari kabinnya.": "Horn greeting returned! The Garuda driver waves from the cab.",
+"Hujan mulai turun di petak ini. Rel akan licin: naikkan tenaga perlahan, rem lebih awal, pakai pasir bila roda selip.": "Rain is starting on this section. The rails will get slippery: add power gently, brake earlier, and use sand if the wheels slip.",
+"Hujan sudah reda. Rel masih basah beberapa ratus meter lagi, tetap hati-hati saat mengerem.": "The rain has stopped. The rails stay wet for a few hundred metres more, so keep braking carefully.",
 "KA barang batu bara mendekat di jalur 2, berlawanan arah. Tetap di jalur 1 dan balas klaksonnya.": "A coal freight train is approaching on track 2 in the opposite direction. Stay on track 1 and return its horn.",
 "KA lokal Pangrango melintas di jalur 2 berlawanan arah. Siapkan salam klakson.": "Pangrango local train passing on track 2 in the opposite direction. Get ready for a horn greeting.",
 "KA Cepat Garuda GR 7 masuk Sukamaju di jalur 2, berjalan pelan menuju peron seberang. Argo Senja berangkat di jalur 1: balas salam klaksonnya.": "Garuda GR 7 is pulling into Sukamaju on track 2, rolling slowly to the far platform. Argo Senja departs on track 1: return its horn greeting.",
