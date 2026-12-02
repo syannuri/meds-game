@@ -14,7 +14,11 @@
   const CLR = () => (typeof ROUTE !== 'undefined' && ROUTE && ROUTE.clearing) || null;
   const stormK = (x) => { const C = CLR(); return C ? 1 - smooth(C.from, C.to, x) : 1; };
   const wetK = (x) => { const C = CLR(); return C ? 1 - smooth(C.dryFrom, C.dryTo, x) : 1; };
-  const wetNow = (x) => (CLR() ? wetK(x) : MIS.rain ? 1 : 0), stormNow = (x) => (CLR() ? stormK(x) : MIS.sky === 'storm' ? 1 : 0); // tidak bergantung pada sakelar cuaca sementara saat render dua lapis
+  // hujan lewat (cuaca dinamis): di misi siang yang cerah hujan bisa turun di tengah rute lalu reda. Kekuatan 0→1→0 sepanjang rute; rel mengering lebih lambat dari langit
+  const SHW = () => (typeof ROUTE !== 'undefined' && ROUTE && ROUTE.shower) || null;
+  const showerK = (x) => { const H = SHW(); return H ? smooth(H.from, H.full, x) * (1 - smooth(H.ease, H.to, x)) : 0; };
+  const showerWet = (x) => { const H = SHW(); return H ? smooth(H.from + 120, H.full, x) * (1 - smooth(H.to, H.dry, x)) : 0; };
+  const wetNow = (x) => (CLR() ? wetK(x) : MIS.rain ? 1 : showerWet(x)), stormNow = (x) => (CLR() ? stormK(x) : MIS.sky === 'storm' ? 1 : 0); // tidak bergantung pada sakelar cuaca sementara saat render dua lapis
   const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
   // warna hex '#rrggbb' atau 'rgb(r,g,b)' (hasil mix sebelumnya) → bilangan 0xRRGGBB
   const colNum = (cc) => { if (cc[0] === '#') return parseInt(cc.slice(1), 16); const m = cc.match(/\d+(\.\d+)?/g); return m ? ((+m[0] & 255) << 16) | ((+m[1] & 255) << 8) | (+m[2] & 255) : 0; };
@@ -2617,7 +2621,7 @@
   }
 
   function sand() {
-    if (!S || S.mode !== 'play' || !MIS.rain) return;
+    if (!S || S.mode !== 'play' || (!MIS.rain && !SHW())) return;
     if (S.sandT > 0) { toast('Pasir masih bekerja.', 'info', 1.6, 'sandon', 1); return; }
     if (S.sand <= 0) { toast('Pasir habis. Atur tenaga dengan hati-hati.', 'warn', 2.2, 'sandout', 2); return; }
     S.sand--; S.sandT = SAND_TIME;
@@ -3119,7 +3123,7 @@
       if (n > 0 && !powerLocked) S.kwh += (n / 4) * (MIS.loco === 'argo' ? 5600 : 9600) * clamp(S.v / 8, 0.15, 1) * dt / 3600;
       if (n < 0 && n > -5 && S.v > 1 && !inNeutral) S.regen += clamp(-(S.aCmd || 0) / 1.2, 0, 1) * (MIS.loco === 'hst' ? 5200 : MIS.loco === 'argo' ? 4200 : 7200) * clamp(S.v / 10, 0, 1) * dt / 3600;
     }
-    const wetF = MIS.rain && !inTunnel(S.x - LOCO_LEN) ? wetK(S.x) : 0, wet = wetF > 0.5; // rel mengering bertahap setelah badai reda
+    const wetF = inTunnel(S.x - LOCO_LEN) ? 0 : MIS.rain ? wetK(S.x) : showerWet(S.x), wet = wetF > 0.5; // rel mengering bertahap setelah badai reda
     if (S.sandT > 0) S.sandT = Math.max(0, S.sandT - dt);
     const grip = (S.sandT <= 0 ? 1 - 0.22 * wetF : 1) * (MIS.grass ? 0.86 : 1); // rel basah / berumput melemahkan rem
     const massF = (MIS.freight ? 1.35 + S.load.reduce((a, b) => a + b, 0) * 0.22 : MIS.heavy ? 1 + S.aboard / 140 : 1) * (S.coupled ? 1.18 : 1); // kereta penuh lebih berat
@@ -3351,6 +3355,9 @@
       S.kilat = S.kilats[0] || null; // kompatibel: kilat terdekat
       if (S.gust > 0) S.gust = Math.max(0, S.gust - dt * 1.4);
     }
+    { const SH = SHW(); if (SH && S.mode === 'play') { // radio cuaca: hujan mulai & reda
+      if (!SH.msgIn && S.x > SH.from + 60) { SH.msgIn = true; radio('Hujan mulai turun di petak ini. Rel akan licin: naikkan tenaga perlahan, rem lebih awal, pakai pasir bila roda selip.', 6.5); }
+      if (!SH.msgOut && S.x > SH.to) { SH.msgOut = true; radio('Hujan sudah reda. Rel masih basah beberapa ratus meter lagi, tetap hati-hati saat mengerem.', 5.5); } } }
     // lalu lintas lain di jalur ganda: KA barang batu bara & KA lokal melintas berlawanan arah di jalur 2 (di sela papasan kereta cepat)
     if (ROUTE.double && !MIS.freight && S.mode === 'play') {
       S.traffic = S.traffic || []; if (S.trafT === undefined) S.trafT = 18 + Math.random() * 12;
@@ -4889,11 +4896,18 @@
     if (MIS.livery === 'halilintar') return { name: 'Halilintar', kind: 'Kereta cepat' };
     return { argo: { name: 'Argo Senja', kind: 'Kereta eksekutif' }, hst: { name: 'Kilat', kind: 'Kereta cepat' }, hst2: { name: 'Guntur', kind: 'Kereta cepat' }, steam: { name: 'Surya', kind: 'Kereta wisata' } }[MIS.loco] || { name: 'Cakra', kind: 'Kereta lokal' };
   }
+  // rencana hujan lewat: misi siang cerah (bukan malam/badai/barang/latihan awal), ±60% peluang tiap main; letak & panjang acak di tengah rute
+  function planShower() { ROUTE.shower = null;
+    const fx = ROUTE.stations[ROUTE.stations.length - 1].x, ok = !MIS.rain && MIS.sky !== 'storm' && MIS.sky !== 'night' && !MIS.freight && !CLR() && !['1-1', '1-2'].includes(MIS.id) && fx > 1500;
+    const force = typeof window !== 'undefined' && window.__shower; if (!ok || !(force || Math.random() < 0.6)) return;
+    const L = fx * (0.22 + Math.random() * 0.16), a = force ? force * fx : fx * (0.25 + Math.random() * 0.3), b = Math.min(fx - 1200, a + L);
+    ROUTE.shower = { from: a, full: a + L * 0.22, ease: b - L * 0.3, to: b, dry: b + Math.max(600, L * 0.4), msgIn: false, msgOut: false }; }
   function startMission() {
     try { const md = MIS.dusk || MIS.golden ? 1 : 0; for (let v = 0; v < 5; v++) tree3DSprite(v, md); } catch (e) { /* pohon 3D dibuat saat pertama tampil */ } // siapkan pohon 3D di awal agar tidak tersendat saat muncul
     { const ob = $('choiceBox'); if (ob) ob.remove(); }
     ROUTE._bb = null; initGauge();
     rollEvents();
+    planShower();
     S = newState();
     S.events = RAND_EV.map((e) => ({ ...e, warned: false }));
     textCache.clear();
@@ -4902,7 +4916,7 @@
     renderLever();
     S.expert = expertOn && expertAllowed(MIS);
     ui.hud.classList.toggle('expert', S.expert);
-    $('btnSand').hidden = !MIS.rain;
+    $('btnSand').hidden = !MIS.rain && !SHW();
     ui.btnDoor.hidden = !!MIS.freight;
     ui.btnPanto.hidden = !ELEC(); ui.btnPanto.classList.toggle('up', false); ui.btnPanto.classList.toggle('cue', ELEC());
     document.querySelector('.cluster .ring .lbl').textContent = MIS.freight ? 'Muatan' : 'Kenyamanan';
@@ -9176,6 +9190,7 @@
   function render(dtReal) { renderCore(dtReal); bloom(ctx, bloomK()); }
   function renderCore(dtReal) {
     const C = CLR(), st0 = S || idleState;
+    if (SHW() && !C && !MIS.rain) { renderShower(dtReal, st0); return; }
     if (!C || MIS.sky !== 'storm') { renderPass(dtReal, ctx); return; }
     const k = stormK(st0.x);
     const eK = GFX.fx >= 2 ? 0.04 : 0.001; // hemat efek: jendela gambar-dua-lapis dipersempit (ujung transisi yang hampir tak terlihat digambar satu lapis)
@@ -9191,6 +9206,18 @@
     const sunC = LAST_SUN ? { x: LAST_SUN.x, y: LAST_SUN.y } : { x: W * 0.8, y: H * 0.3 };
     if (both) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = Math.pow(k, 0.85); ctx.drawImage(STORM_CV, 0, 0); ctx.restore(); } // lampu jendela, kabin & sorot memudar bersama badai
     drawClearingFx(ctx, k, st0, sunC);
+  }
+  // hujan lewat: lapis hujan (langit mendung, butir hujan, wiper, kilau basah) dicampur halus dengan lapis cerah sesuai kekuatan hujan
+  function renderShower(dtReal, st0) {
+    const k = showerK(st0.x), eK = GFX.fx >= 2 ? 0.04 : 0.002, keep = [MIS.sky, MIS.rain, MIS.golden];
+    if (k <= eK) { renderPass(dtReal, ctx); return; }
+    const wet = () => { MIS.rain = true; MIS.sky = 'storm'; MIS.golden = false; }, back = () => { MIS.sky = keep[0]; MIS.rain = keep[1]; MIS.golden = keep[2]; };
+    if (k >= 1 - eK) { wet(); try { renderPass(dtReal, ctx); } finally { back(); } return; }
+    if (!STORM_CV) STORM_CV = document.createElement('canvas'); if (STORM_CV.width !== cv.width || STORM_CV.height !== cv.height) { STORM_CV.width = cv.width; STORM_CV.height = cv.height; }
+    const sc = STORM_CV.getContext('2d'); sc.setTransform(1, 0, 0, 1, 0, 0); sc.clearRect(0, 0, STORM_CV.width, STORM_CV.height);
+    wet(); try { renderPass(dtReal, sc); } finally { back(); } // lapis hujan dulu (dt sebenarnya: butir hujan & kamera)
+    CLEAR_PASS = true; PASS_REUSE = true; try { renderPass(1e-6, ctx); } finally { CLEAR_PASS = false; PASS_REUSE = false; } // lapis cerah memakai kamera yang sama
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = Math.pow(k, 0.85); ctx.drawImage(STORM_CV, 0, 0); ctx.restore();
   }
   // efek saat badai mereda: berkas sinar matahari menembus celah awan (bergerak perlahan), rona keemasan sore, kilau basah, pelangi di sisi berlawanan
   function drawClearingFx(c, k, st, sun) {
@@ -17921,7 +17948,7 @@ c.restore();
       power: st.notch > 0 && st.doors !== 'open' && st.phase !== 'dwell' ? st.notch / 4 : 0, electric: !!S && (ELEC() || MIS.loco === 'argo'), steam: !!S && MIS.loco === 'steam', // Agraveda bertenaga listrik: suara traksi listrik, tanpa mesin diesel
       brake: Math.max(0, -st.aCmd), slip: !!st.slip,
       fog: fogAt(st.x + 30), dawn: MIS.sky === 'dawn' && st.clock < 420,
-      px: st.x, rain: MIS.rain ? (tunnel ? 0.25 : 1) * Math.pow(stormNow(st.x), 1.4) : 0, tunnel, sawit: MIS.land === 'sawit', city: (ROUTE.scenes || []).some((q) => q.kind === 'city' && st.x > q.from - 150 && st.x < q.to + 150), night: MIS.sky === 'night', lebaran: !!MIS.lebaran,
+      px: st.x, rain: MIS.rain ? (tunnel ? 0.25 : 1) * Math.pow(stormNow(st.x), 1.4) : SHW() ? (tunnel ? 0.25 : 1) * Math.pow(showerK(st.x), 1.2) : 0, tunnel, sawit: MIS.land === 'sawit', city: (ROUTE.scenes || []).some((q) => q.kind === 'city' && st.x > q.from - 150 && st.x < q.to + 150), night: MIS.sky === 'night', lebaran: !!MIS.lebaran,
       curve: !!(zoneAt(st.x) && zoneAt(st.x).curve),
       climb: (() => { const gr = gradeAt(st.x - TRAIN_LEN / 2); return gr && gr.permil > 0 ? gr.permil / 20 : 0; })(),
       lat: latAccel(st),
