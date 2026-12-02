@@ -13427,15 +13427,17 @@
   // gantri jalur ganda di tampilan samping: kaki belakang (balik jalur 1) & kaki depan (luar jalur 2) bertumpuk sesuai kedalaman,
   // balok rangka melintang di antaranya, kepala sinyal menggantung tepat di atas jalur 1 (sama dengan yang terlihat dari kabin)
   function sigGantrySide(V, sx, gy, ppm, asp, id, o2) { if (sx < -14 * ppm || sx > W + 14 * ppm) return; const c = V.c, SC = 1.55, u = ppm * SC, SK = 0.42; // SK: geser layar per meter lateral (pandangan serong)
-    const xo = (o) => sx + o * SK * ppm, yo = (o) => gy + DBL_K * o * ppm, oF = -2.8, oN = o2 + 2.6, top = 7.4 * u, bt = 8.35 * u, dk = V.night ? 0.55 : MIS.dusk && V.p < 0.35 ? 0.78 : 1;
+    const xo = (o) => sx + o * SK * ppm, yo = (o) => gy + DBL_K * o * ppm, oF = -2.8, oN = o2 + 2.6, dk = V.night ? 0.55 : MIS.dusk && V.p < 0.35 ? 0.78 : 1;
+    const yB = yo(oN) - 7.4 * u, yT = yB - 0.95 * u; // balok bawah & atas mendatar (setinggi di kedua kaki): rangka tampak lurus, tidak menanjak
     const col = (k) => `rgb(${[154, 163, 169].map((v) => Math.round(v * k * dk)).join(',')})`;
-    const leg = (o, k) => { const x = xo(o), yb = yo(o); c.fillStyle = col(0.7 * k); c.fillRect(x - 0.2 * u, yb - bt, 0.4 * u, bt); c.fillStyle = col(1.02 * k); c.fillRect(x - 0.2 * u, yb - bt, 0.15 * u, bt); c.fillStyle = `rgb(${Math.round(168 * dk)},${Math.round(163 * dk)},${Math.round(151 * dk)})`; c.fillRect(x - 0.5 * u, yb - 0.4 * u, 1.0 * u, 0.4 * u); };
-    const truss = () => { const x0 = xo(oF), y0 = yo(oF), x1 = xo(oN), y1 = yo(oN); c.strokeStyle = col(0.9); c.lineWidth = Math.max(1.5, 0.16 * u); c.beginPath(); c.moveTo(x0, y0 - top); c.lineTo(x1, y1 - top); c.moveTo(x0, y0 - bt); c.lineTo(x1, y1 - bt); c.stroke();
-      c.lineWidth = Math.max(1, 0.07 * u); c.beginPath(); const n = 10; for (let k = 0; k <= n; k++) { const t = k / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t; k ? c.lineTo(x, y - (k % 2 ? top : bt)) : c.moveTo(x, y - bt); } c.stroke();
-      c.fillStyle = col(0.6); c.beginPath(); c.moveTo(x0, y0 - top); c.lineTo(x1, y1 - top); c.lineTo(x1, y1 - top + 0.12 * u); c.lineTo(x0, y0 - top + 0.12 * u); c.fill(); }; // lorong perawatan di bawah balok
+    const leg = (o, k) => { const x = xo(o), yb = yo(o); c.fillStyle = col(0.7 * k); c.fillRect(x - 0.2 * u, yT, 0.4 * u, yb - yT); c.fillStyle = col(1.02 * k); c.fillRect(x - 0.2 * u, yT, 0.15 * u, yb - yT); c.fillStyle = `rgb(${Math.round(168 * dk)},${Math.round(163 * dk)},${Math.round(151 * dk)})`; c.fillRect(x - 0.5 * u, yb - 0.4 * u, 1.0 * u, 0.4 * u); };
+    const truss = () => { const x0 = xo(oF), x1 = xo(oN); c.fillStyle = col(0.95); c.fillRect(x0, yT - 0.08 * u, x1 - x0, 0.18 * u); c.fillRect(x0, yB - 0.1 * u, x1 - x0, 0.18 * u); // balok atas & bawah
+      c.strokeStyle = col(0.85); c.lineWidth = Math.max(1, 0.07 * u); c.beginPath(); const n = Math.max(4, Math.round((x1 - x0) / (0.9 * u))); for (let k = 0; k <= n; k++) { const x = x0 + (x1 - x0) * k / n; k ? c.lineTo(x, k % 2 ? yB : yT) : c.moveTo(x, yT); } c.stroke(); // kisi zig-zag
+      for (let k = 0; k <= n; k += 2) { const x = x0 + (x1 - x0) * k / n; c.fillStyle = col(0.75); c.fillRect(x - 0.04 * u, yT, 0.08 * u, yB - yT); }
+      c.fillStyle = col(0.55); c.fillRect(x0, yB + 0.08 * u, x1 - x0, 0.1 * u); }; // lorong perawatan
     leg(oF, 0.82); truss(); // kaki belakang (balik jalur 1) & rangka melintang
-    sigSide(V, xo(0), gy, ppm, 'ghead', asp, id, {}); // kepala sinyal menggantung tepat di atas jalur 1
-    { const x2 = xo(o2), y2 = yo(o2), k = Math.max(1, 0.9 * u); c.fillStyle = `rgb(${Math.round(42 * dk)},${Math.round(44 * dk)},${Math.round(48 * dk)})`; c.fillRect(x2 - 0.36 * u, y2 - 7.35 * u, 0.72 * u, 2.0 * u); c.fillRect(x2 - 0.03 * u, y2 - top, 0.06 * u, 0.1 * u); } // punggung kepala sinyal jalur 2 (arah sebaliknya)
+    sigSide(V, xo(0), yB + 7.42 * u, ppm, 'ghead', asp, id, {}); // kepala sinyal menggantung dari balok, tepat di atas jalur 1
+    { const x2 = xo(o2); c.fillStyle = `rgb(${Math.round(42 * dk)},${Math.round(44 * dk)},${Math.round(48 * dk)})`; c.fillRect(x2 - 0.04 * u, yB, 0.08 * u, 0.1 * u); c.fillRect(x2 - 0.36 * u, yB + 0.05 * u, 0.72 * u, 2.0 * u); } // punggung kepala sinyal jalur 2 (arah sebaliknya)
     leg(oN, 1); } // kaki depan (di luar jalur 2, paling dekat kamera)
   // jenis sinyal dari data rute: semafor, gantri (jalur ganda), utama (+ penunjuk jalur), langsir
   const sigKind = (sig) => (sig.sema ? 'sema' : ROUTE.double ? 'gantry' : 'main');
