@@ -13372,7 +13372,7 @@
       plate(-0.22, ty + 1.05, 6.6, 0.55, 0.55, 0.04, '#1d4fa0'); label(-0.23, ty + 1.05, 6.6, 0.55, 0.55, '▲', '#f2c230'); plate(-0.22, ty - 1.0, 6.0, 0.62, 0.42, 0.05, '#f7f7f2'); label(-0.23, ty - 1.0, 6.0, 0.62, 0.42, id, '#111');
       if (o.t2 !== undefined) { plate(0.2, o.t2, 6.35, 0.78, 2.05, 0.3, '#2a2c30', { two: true }); box(0.0, 0.2, o.t2 - 0.36, o.t2 + 0.36, 5.35, 7.35, '#1a1b1f'); } } // kepala jalur 2 untuk arah sebaliknya: tampak punggungnya
     function sema(asp, id) { box(-0.4, 0.4, -0.4, 0.4, 0, 0.4, CONC);
-      for (const dy of [-0.12, 0.12]) box(-0.03, 0.03, dy - 0.03, dy + 0.03, 0.4, 7.6, '#3d4a3f');
+      for (const dy of [-0.12, 0.12]) box(-0.03, 0.03, dy - 0.03, dy + 0.03, 0.4, 7.6, '#5a6a5e');
       if (!LO) for (let z = 0.6; z < 7.4; z += 0.45) box(-0.02, 0.02, -0.12, 0.12, z, z + 0.04, '#3d4a3f');
       cyl(0, 0, 7.6, 7.85, 0.12, '#3d4a3f');
       const ang = asp === 'R' ? 0 : -0.75, ca = Math.cos(ang), sa = Math.sin(ang), y0 = -0.15, z0 = 7.0;
@@ -13420,9 +13420,9 @@
   })();
   // tampilan samping: model sinyal diputar serong ±29° menghadap kamera (lampu & pelat terlihat), proyeksi ortografis
   function sigSide(V, sx, base, ppm, kind, asp, id, o) { if (sx < -6 * ppm || sx > W + 6 * ppm) return;
-    const th = 0.5, sn = Math.sin(th), cs = Math.cos(th), M = SIG3D.model(kind, asp, id, o || {}, ppm < 6);
-    const proj = (q) => ({ x: sx + (-sn * q[0] + cs * q[1]) * ppm, y: base - q[2] * ppm + (q[0] * cs + q[1] * sn) * 0.1 * ppm, k: ppm }), view = (q) => [-cs, -sn, 0.15, q[0] * cs + q[1] * sn - 0.15 * q[2]];
-    const tw = V.night ? 0 : twiOf(V.p); SIG3D.draw(V.c, M, proj, view, SIG3D.env(V.night, !V.night && (tw > 0.35 || (MIS.dusk && V.p < 0.35)), V.storm ? 0.4 : 0)); }
+    const th = 0.42, sn = Math.sin(th), cs = Math.cos(th), SC = kind === 'dwarf' ? 1.5 : 1.55, u = ppm * SC, M = SIG3D.model(kind, asp, id, o || {}, u < 5); // tampilan samping: diperbesar (simbolis, seperti sinyal lama) agar jelas terbaca
+    const proj = (q) => ({ x: sx + (-sn * q[0] + cs * q[1]) * u, y: base - q[2] * u + (q[0] * cs + q[1] * sn) * 0.1 * u, k: u * 1.9 }), view = (q) => [-cs, -sn, 0.15, q[0] * cs + q[1] * sn - 0.15 * q[2]]; // k diperbesar: pendar lampu lebih terlihat
+    const tw = V.night ? 0 : twiOf(V.p), E = SIG3D.env(V.night, !V.night && (tw > 0.35 || (MIS.dusk && V.p < 0.35)), V.storm ? 0.4 : 0); E.glow = Math.max(E.glow, 0.9); E.amb = E.amb.map((v) => Math.max(v, 0.42)); SIG3D.draw(V.c, M, proj, view, E); } // siang pun pendar lampu terlihat; malam tiang tidak tenggelam total
   // jenis sinyal dari data rute: semafor, gantri (jalur ganda), utama (+ penunjuk jalur), langsir
   const sigKind = (sig) => (sig.sema ? 'sema' : ROUTE.double ? 'gantry' : 'main');
   function routeInd(c, x, yTop, u, label, on) { const w = 0.9 * u, h = 0.9 * u;
