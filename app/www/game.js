@@ -2476,8 +2476,9 @@
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
     checkOrientation();
   }
+  let SV_SZ = null; if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { SV_SZ = null; }).observe(sv); // ukuran strip dibaca hanya saat berubah (tidak memaksa tata letak tiap frame)
   function fitStrip() {
-    const w = sv.clientWidth, h = sv.clientHeight;
+    if (!SV_SZ || typeof ResizeObserver === 'undefined') SV_SZ = [sv.clientWidth, sv.clientHeight]; const w = SV_SZ[0], h = SV_SZ[1];
     if (w !== SW || h !== SH || DPR !== fitStrip.dpr) { SW = w; SH = h; fitStrip.dpr = DPR; sv.width = Math.round(w * DPR); sv.height = Math.round(h * DPR); } // skala piksel ikut diperiksa (grafis adaptif bisa mengubahnya)
   }
   function checkOrientation() {
@@ -6004,7 +6005,7 @@
       add(d, () => {
         const b = W3(d, -2.8, 0); if (!b) return; const asp = st.sig ? st.sig[sig.id] || 'R' : 'R', kind = sigKind(sig), oL = -2.8;
         const o3 = dbl3(sig.x) > 0.5 ? dblO3(sig.x) : 0, o = kind === 'gantry' ? { span: 2.8 + Math.max(dblO(sig.x), o3) + 2.6, t1: 2.8, t2: 2.8 + dblO(sig.x), t3: o3 ? 2.8 + o3 : undefined } : { route: sig.route, atp: !!ROUTE.hst }; // stasiun: gantri melingkupi 3 jalur
-        const M = SIG3D.model(kind, asp, sig.id, o, b.k < 7), camY = PO0 - SEAT - oL;
+        const M = SIG3D.model(kind, asp, sig.id, o, b.k < [7, 13, 22][GFX.fx]), camY = PO0 - SEAT - oL;
         const proj = (q) => W3(d + q[0], oL + q[1], q[2]), view = (q) => [-d - q[0], camY - q[1], EH - q[2], d + q[0]];
         SIG3D.draw(c, M, proj, view, Object.assign(SIG3D.env(night, !night && (MIS.dusk && dayP(st.clock) < 0.35), storm ? 0.4 : 0), { pool: true }));
       });
@@ -6378,7 +6379,7 @@
       }
       // keramaian penumpang di peron kiri setiap stasiun (berdiri berkelompok, berkoper, berjalan)
       if (!MIS.freight) { const dB = s.x + 13 - x0, bL = !s.futur && dB > 1 ? W3(dB, -7.3, 4.6) : null, bR = bL ? W3(dB, -2.5, 3.0) : null; // papan nama: penumpang yang menutupinya di layar tidak digambar
-        for (const pp of stationCrowd(s, pass)) { const d = pp.cx - x0; if (d < 5 || d > Math.min(FAR, 90)) continue; const o = -2.95 - pp.z * 4.7; // terlalu dekat kamera: memudar (5–10 m), tidak hilang mendadak
+        for (const pp of stationCrowd(s, pass)) { const d = pp.cx - x0; if (d < 5 || d > Math.min(FAR, [90, 70, 50][GFX.fx]) || (GFX.fx >= 2 && hash(pp.seed * 3.7) < 0.4)) continue; const o = -2.95 - pp.z * 4.7; // hemat efek: kerumunan jauh dipersingkat & dijarangkan; // terlalu dekat kamera: memudar (5–10 m), tidak hilang mendadak
         add(d, () => { const q = W3(d, o, 1); if (!q || q.k <= 1.2) return;
           let hide = false; if (bL && bR && d < dB + 0.5) { const w = 0.45 * q.k; hide = q.x + w > bL.x && q.x - w < bR.x && q.y - 1.95 * q.k < bR.y; } // di depan papan nama: memudar halus
           const now = performance.now(), dtB = Math.min(0.1, (now - (pp._bt || now)) / 1000); pp._bt = now; pp._bf = clamp((pp._bf === undefined ? (hide ? 0 : 1) : pp._bf) + (hide ? -1 : 1) * dtB * 3, 0, 1);
@@ -11975,7 +11976,7 @@
   // ---------- penumpang 3D (dari prototipe yang disetujui): tubuh berarsir volumetrik, kepala & wajah 3D berputar sungguhan,
   // gerak alami (siklus jalan tumpuan–ayun + IK lutut, alih tumpuan berdiri, napas, menoleh berjeda, kedip acak) ----------
   const PAX3D = (() => {
-    let c = null, TT = 0, LOW = false;
+    let c = null, TT = 0, LOW = false, NOSH = false;
     const rr = (x, y, w, h, r) => { if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); };
     const hx = (h) => { if (!h) h = '#888888'; if (h.startsWith('rgb')) return h.match(/[\d.]+/g).slice(0, 3).map(Number); h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
     const rgb = (a) => `rgb(${a.map(v => Math.round(Math.max(0, Math.min(255, v)))).join(',')})`;
@@ -12043,7 +12044,7 @@
       c.save();
       const shL = L.sh;
       c.fillStyle = `rgba(0,0,0,${shL})`; c.beginPath(); c.ellipse(x, y, h * 0.15, h * 0.03, 0, 0, 7); c.fill();
-      c.fillStyle = `rgba(0,0,0,${shL * 0.45})`; c.beginPath(); c.moveTo(x - h * 0.08, y); c.lineTo(x - L.dir * h * 0.9 - h * 0.05, y + h * 0.05); c.lineTo(x - L.dir * h * 0.9 + h * 0.08, y + h * 0.06); c.lineTo(x + h * 0.08, y); c.closePath(); c.fill();
+      if (!NOSH) { c.fillStyle = `rgba(0,0,0,${shL * 0.45})`; c.beginPath(); c.moveTo(x - h * 0.08, y); c.lineTo(x - L.dir * h * 0.9 - h * 0.05, y + h * 0.05); c.lineTo(x - L.dir * h * 0.9 + h * 0.08, y + h * 0.06); c.lineTo(x + h * 0.08, y); c.closePath(); c.fill(); } // bayangan jatuh memanjang (dilewati saat hemat efek)
       const skin = p.skin, pants = p.pants, shirt = p.shirt, shoe = p.shoe || '#2a2420';
       const sideX = sf; // arah langkah tampak di layar (profil)
       // kaki: telapak dari siklus jalan (tumpuan 60% — telapak diam di lantai, ayun 40% — terangkat melengkung), lutut dari IK dua ruas
@@ -12326,7 +12327,7 @@
     }
 
     // ---------- pemeran ----------
-    return { draw(ctx, x, y, s, p, t, L) { c = ctx; TT = t; LOW = s * 1.7 < 64; person(x, y, s, p, t, L); } };
+    return { draw(ctx, x, y, s, p, t, L, fx) { c = ctx; TT = t; LOW = s * 1.7 < [64, 120, 9999][fx || 0]; NOSH = (fx || 0) >= 1; person(x, y, s, p, t, L); } };
   })();
   // cahaya penumpang per bingkai (diset tampilan samping / kabin): siang, senja, malam + arah matahari/lampu
   const PAX_LT = { day: { key: [255, 248, 236], amb: [120, 128, 150], keyK: 1, rim: [255, 255, 255], rimK: 0.25, sh: 0.3 }, dusk: { key: [255, 186, 120], amb: [70, 58, 86], keyK: 0.9, rim: [255, 170, 90], rimK: 0.9, sh: 0.4, dark: true }, night: { key: [255, 214, 160], amb: [34, 38, 58], keyK: 0.75, rim: [140, 170, 255], rimK: 0.35, sh: 0.45, dark: true } };
@@ -12334,7 +12335,7 @@
   const PAX_LC = new Map(); function paxSetLight(night, dusk, dir) { const k = (night ? 'n' : dusk ? 'd' : 's') + dir; let L = PAX_LC.get(k); if (!L) { L = Object.assign({ dir }, night ? PAX_LT.night : dusk ? PAX_LT.dusk : PAX_LT.day); PAX_LC.set(k, L); } PAX_L = L; }
   // penumpang: figur 3D baru; sangat kecil (< 9 px) tetap memakai gambar datar yang ringan
   function paxDraw(c, x, y, s, p, paddle, faceAng) {
-    if (s * 1.7 < 9) return paxDrawFlat(c, x, y, s, p, paddle);
+    if (s * 1.7 < [9, 20, 34][GFX.fx]) return paxDrawFlat(c, x, y, s, p, paddle); // hemat efek: figur kecil-menengah memakai gambar datar yang ringan
     const st = paxStyle(p), sd = p.seed || 0;
     let q = p._p3;
     if (!q) { const uni = p.kind === 'ppka' || p.kind === 'kond';
@@ -12349,7 +12350,7 @@
     q.face = faceAng !== undefined ? faceAng : mv ? (p.dir || 1) * Math.PI / 2 : (p.dir || 1) * q.face0;
     q.act = p.kind === 'ppka' && paddle > 0.02 ? 'paddle' : p.kind === 'kond' && p.whistle ? 'whistle' : clapNow && p.role === 'board' ? 'clap' : wv > 0.02 && !p.umbrella ? 'wave' : p.umbrella && !mv && p.state !== 'step' ? 'umbrella' : mv && q.act0 !== 'cane' && q.act0 !== 'tray' ? 'none' : q.act0;
     q.amt = q.act === 'paddle' ? paddle : q.act === 'wave' ? wv : 1;
-    c.save(); c.globalAlpha = p.alpha === undefined ? 1 : p.alpha; PAX3D.draw(c, x, y, s, q, performance.now() / 1000, PAX_L); c.restore();
+    c.save(); c.globalAlpha = p.alpha === undefined ? 1 : p.alpha; PAX3D.draw(c, x, y, s, q, performance.now() / 1000, PAX_L, GFX.fx); c.restore();
   }
   function paxDrawFlat(c, x, y, s, p, paddle) {
     const child = p.kind === 'child', st = paxStyle(p);
@@ -13322,7 +13323,7 @@
         person(c, px, gy - 1.3 * ppm + wave, ppm, k + i * 13, { basket: (s.traders || s.travelers) && hash(k + 3.3) < 0.6, umbrella: s.umbrellas && hash(k + 1.7) < 0.75 });
       }
       if (s.bening) kioskSide(V, s);
-      if (!MIS.freight) for (const pp of stationCrowd(s, pass)) { const sx = X(pp.cx); if (sx < -30 || sx > W + 30) continue; if (pp.edgeA !== undefined && pp.edgeA < 0.02) continue; const a0 = pp.alpha; pp.alpha = pp.edgeA === undefined ? 1 : pp.edgeA; crowdPax(c, sx, gy - (1.14 + pp.z * 0.56) * ppm, ppm * (1.02 - pp.z * 0.08), pp); pp.alpha = a0; }
+      if (!MIS.freight) for (const pp of stationCrowd(s, pass)) { const sx = X(pp.cx); if (sx < -30 || sx > W + 30 || (GFX.fx >= 2 && hash(pp.seed * 3.7) < 0.4)) continue; if (pp.edgeA !== undefined && pp.edgeA < 0.02) continue; const a0 = pp.alpha; pp.alpha = pp.edgeA === undefined ? 1 : pp.edgeA; crowdPax(c, sx, gy - (1.14 + pp.z * 0.56) * ppm, ppm * (1.02 - pp.z * 0.08), pp); pp.alpha = a0; }
     });
     c.textAlign = 'start'; c.textBaseline = 'alphabetic';
   }
@@ -13411,8 +13412,8 @@
       // pendar lampu: bloom aditif (lebih besar saat gelap) & genangan cahaya berwarna di tanah
       c.save(); c.globalCompositeOperation = 'lighter';
       for (const Lg of M.LI) { const q = proj(Lg.p); if (!q) continue; const r = Math.max(1.2, Lg.r * q.k);
-        for (const [m, a] of [[2.2, 0.55], [6, 0.18 * E.glow], [15, 0.05 * E.glow]]) { const al = Math.round(clamp(a, 0, 1) * 255).toString(16).padStart(2, '0'), gg = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, r * m); gg.addColorStop(0, Lg.col + al); gg.addColorStop(1, Lg.col + '00'); c.fillStyle = gg; c.fillRect(q.x - r * m, q.y - r * m, r * m * 2, r * m * 2); }
-        if (E.dark > 0.3 && E.pool) { const gq = proj([Lg.p[0] - 6, Lg.p[1] + 0.8, 0.05]); if (gq) { const rx = r * 28, gg = c.createRadialGradient(gq.x, gq.y, 0, gq.x, gq.y, rx); gg.addColorStop(0, Lg.col + Math.round(0.12 * E.dark * 255).toString(16).padStart(2, '0')); gg.addColorStop(1, Lg.col + '00'); c.fillStyle = gg; c.save(); c.translate(gq.x, gq.y); c.scale(1, 0.25); c.beginPath(); c.arc(0, 0, rx, 0, 7); c.restore(); c.fill(); } } }
+        for (const [m, a] of GFX.fx >= 2 ? [[3, 0.6]] : [[2.2, 0.55], [6, 0.18 * E.glow], [15, 0.05 * E.glow]]) { const al = Math.round(clamp(a, 0, 1) * 255).toString(16).padStart(2, '0'), gg = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, r * m); gg.addColorStop(0, Lg.col + al); gg.addColorStop(1, Lg.col + '00'); c.fillStyle = gg; c.fillRect(q.x - r * m, q.y - r * m, r * m * 2, r * m * 2); }
+        if (E.dark > 0.3 && E.pool && GFX.fx < 1) { const gq = proj([Lg.p[0] - 6, Lg.p[1] + 0.8, 0.05]); if (gq) { const rx = r * 28, gg = c.createRadialGradient(gq.x, gq.y, 0, gq.x, gq.y, rx); gg.addColorStop(0, Lg.col + Math.round(0.12 * E.dark * 255).toString(16).padStart(2, '0')); gg.addColorStop(1, Lg.col + '00'); c.fillStyle = gg; c.save(); c.translate(gq.x, gq.y); c.scale(1, 0.25); c.beginPath(); c.arc(0, 0, rx, 0, 7); c.restore(); c.fill(); } } }
       c.restore(); }
     // lingkungan cahaya: siang / senja / malam
     function env(night, dusk, dark) { if (night) return { sun: [0.2, 0.3, 0.9], key: [0.25, 0.28, 0.4], amb: [0.16, 0.18, 0.26], glow: 1.6, dark: 1 };
@@ -13422,7 +13423,7 @@
   })();
   // tampilan samping: model sinyal diputar serong ±29° menghadap kamera (lampu & pelat terlihat), proyeksi ortografis
   function sigSide(V, sx, base, ppm, kind, asp, id, o) { if (sx < -6 * ppm || sx > W + 6 * ppm) return;
-    const th = 0.42, sn = Math.sin(th), cs = Math.cos(th), SC = kind === 'dwarf' ? 1.5 : 1.55, u = ppm * SC, M = SIG3D.model(kind, asp, id, o || {}, u < 5); // tampilan samping: diperbesar (simbolis, seperti sinyal lama) agar jelas terbaca
+    const th = 0.42, sn = Math.sin(th), cs = Math.cos(th), SC = kind === 'dwarf' ? 1.5 : 1.55, u = ppm * SC, M = SIG3D.model(kind, asp, id, o || {}, u < [5, 9, 99][GFX.fx]); // tampilan samping: diperbesar (simbolis, seperti sinyal lama) agar jelas terbaca
     const proj = (q) => ({ x: sx + (-sn * q[0] + cs * q[1]) * u, y: base - q[2] * u + (q[0] * cs + q[1] * sn) * 0.1 * u, k: u * 1.9 }), view = (q) => [-cs, -sn, 0.15, q[0] * cs + q[1] * sn - 0.15 * q[2]]; // k diperbesar: pendar lampu lebih terlihat
     const tw = V.night ? 0 : twiOf(V.p), E = SIG3D.env(V.night, !V.night && (tw > 0.35 || (MIS.dusk && V.p < 0.35)), V.storm ? 0.4 : 0); E.glow = Math.max(E.glow, 0.9); E.amb = E.amb.map((v) => Math.max(v, 0.42)); SIG3D.draw(V.c, M, proj, view, E); } // siang pun pendar lampu terlihat; malam tiang tidak tenggelam total
   // gantri jalur ganda di tampilan samping: kaki belakang (balik jalur 1) & kaki depan (luar jalur 2) bertumpuk sesuai kedalaman,
@@ -14146,7 +14147,7 @@
     const minX = pk.flip ? nx - pad * P : nx - (TL + pad) * P, maxX = pk.flip ? nx + (TL + pad) * P : nx + pad * P, minY = yb - 9.5 * P, maxY = yb + 1.6 * P;
     if (minX > W + 20 || maxX < -20) return;
     const sa = Math.max(1, Math.abs(c.getTransform().a)), bw = Math.ceil((maxX - minX) * sa) + 2, bh = Math.ceil((maxY - minY) * sa) + 2;
-    const key = [Math.round(V.p * 40), Math.round((V.rimA || 0) * 20), V.rim, !!V.night, Math.round((V.sunShadow || 0) * 10), pk.moving ? Math.round(pk.nose * 12) : 's'].join('|'); // kereta bergerak: dilukis ulang tiap langkah (roda berputar)
+    const key = [Math.round(V.p * 40), Math.round((V.rimA || 0) * 20), V.rim, !!V.night, Math.round((V.sunShadow || 0) * 10), pk.moving ? Math.round(pk.nose * [12, 4, 2][GFX.fx]) : 's'].join('|'); // kereta bergerak: dilukis ulang tiap langkah (roda berputar)
     let B = YARD_BASE.get(pk);
     // skala layar total = ppm × skala kanvas (DPR & zoom sinematik). Selama skala berubah (zoom kamera saat berangkat/berhenti) cache hanya diskalakan,
     // dilukis ulang setelah skala diam beberapa bingkai -> tidak ada lompatan pembulatan tiap bingkai (penyebab kereta parkir tampak bergoyang)
@@ -17960,11 +17961,11 @@ c.restore();
   let acc = 0;
   const PERF = { ms: 0, max: 0, n: 0, gap: 0, tick: 0 }; if (typeof window !== 'undefined') window.__gfx = GFX; // gap = jarak antar-frame (ms): ukuran kelancaran yang sebenarnya, termasuk waktu perender // waktu menggambar satu frame (rata-rata bergerak & puncak), untuk pengujian & pengaturan kualitas
   function frame(now) {
-    if (last) PERF.gap += (Math.min(250, now - last) - PERF.gap) * 0.08;
-    if (!GFX.lock && mode === 'play' && ++PERF.tick % 45 === 0) { // periksa tiap ±45 frame
-      // berat: turunkan resolusi dulu; bila sudah minimum (atau layar DPR 1), kurangi efek berat bertahap. Ringan lagi: efek dipulihkan dulu, lalu resolusi
-      if (PERF.gap > 30) { GFX.fast = 0; if (++GFX.slow >= 2) { GFX.slow = 0; if (GFX.q > 0.6 && wantDPR() > 1) GFX.q = Math.max(0.6, GFX.q - 0.2); else if (GFX.fx < 2) GFX.fx++; } }
-      else if (PERF.gap < 19) { GFX.slow = 0; if (++GFX.fast >= 8) { GFX.fast = 0; if (GFX.fx > 0) GFX.fx--; else if (GFX.q < 1) GFX.q = Math.min(1, GFX.q + 0.2); } }
+    if (last) { const dg = Math.min(250, now - last); PERF.gap += (dg - PERF.gap) * (1 - Math.exp(-dg / 350)); } // rata-rata berbasis waktu: bereaksi dalam ±1 detik walau fps rendah
+    if (!GFX.lock && mode === 'play' && now - (PERF.chk || 0) > 1000) { PERF.chk = now; // periksa tiap detik (bukan tiap 45 frame: di HP lambat itu bisa 30 detik)
+      // berat: turunkan resolusi dulu; bila sudah minimum (atau layar DPR 1), kurangi efek berat bertahap. Sangat berat (< 18 fps): langsung turun satu tingkat. Ringan lagi: efek dipulihkan dulu, lalu resolusi
+      if (PERF.gap > 30) { GFX.fast = 0; if (++GFX.slow >= (PERF.gap > 55 ? 1 : 2)) { GFX.slow = 0; if (GFX.q > 0.6 && wantDPR() > 1) GFX.q = Math.max(0.6, GFX.q - 0.2); else if (GFX.fx < 2) GFX.fx++; } }
+      else if (PERF.gap < 19) { GFX.slow = 0; if (++GFX.fast >= 6) { GFX.fast = 0; if (GFX.fx > 0) GFX.fx--; else if (GFX.q < 1) GFX.q = Math.min(1, GFX.q + 0.2); } }
       else { GFX.slow = 0; GFX.fast = 0; }
     }
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -17993,11 +17994,12 @@ c.restore();
       for (const pp of idleState.smoke) { pp.life += dt; pp.x += pp.vx * dt; pp.y += pp.vy * dt; pp.r += pp.grow * dt; }
       idleState.smoke = idleState.smoke.filter((pp) => pp.life < pp.max);
     }
-    if (pcTimer > 0) { placePostcard(); pcTimer -= dt; const pc = $('postcard'); if (pcTimer <= 0.5) pc.classList.add('out'); if (pcTimer <= 0 || mode !== 'play') { pc.hidden = true; pcTimer = 0; } }
+    const layoutTick = now - (PERF.lay || 0) > 120; if (layoutTick) PERF.lay = now; // posisi elemen HUD dihitung ±8×/dtk (membaca tata letak tiap frame memperlambat HP)
+    if (pcTimer > 0) { if (layoutTick) placePostcard(); pcTimer -= dt; const pc = $('postcard'); if (pcTimer <= 0.5) pc.classList.add('out'); if (pcTimer <= 0 || mode !== 'play') { pc.hidden = true; pcTimer = 0; } }
     if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) ui.toast.className = ''; }
     if (radioTimer > 0 && mode === 'play') { radioTimer -= dt; if (radioTimer <= 0) $('radio').hidden = true; }
     if (!$('radio').hidden) {
-      placeRadio();
+      if (layoutTick) placeRadio();
       const el = $('radio'); el.classList.toggle('fade', radioTimer < radioDur * 0.4);
       // bila menutupi kereta: ringkas jadi satu baris, lalu tembus pandang
       if (trainScr) {
