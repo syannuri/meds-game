@@ -13480,8 +13480,9 @@
   }
   function drawGantryFront(V) { if (!ROUTE.double || !V.st) return; for (const sig of ROUTE.signals) { if (sig.sema || sig.x < V.wx0 - 30 || sig.x > V.wx1 + 30) continue; sigGantrySide(V, V.X(sig.x), V.gy, V.ppm, 'R', sig.id, dblO(sig.x), 'front', dbl3(sig.x) > 0.5 ? dblO3(sig.x) : 0); } }
   // sinyal muka: ±800 m sebelum sinyal masuk/blok (bukan semafor, bukan sinyal berangkat di awal), mengulang kabar sinyal di depannya (merah/kuning → kuning, hijau → hijau)
+  // (sinyal berangkat di stasiun tidak diberi sinyal muka)
   function distantSignals() { if (ROUTE._dist) return ROUTE._dist; const L = [], sigs = ROUTE.signals.slice().sort((a, b) => a.x - b.x);
-    for (let i = 0; i < sigs.length; i++) { const g = sigs[i]; if (g.sema || g.x < 900 || g.start !== undefined || /^S\d/.test(g.id)) continue; // bukan sinyal berangkat di stasiun const prev = i ? sigs[i - 1].x : -Infinity;
+    for (let i = 0; i < sigs.length; i++) { const g = sigs[i]; if (g.sema || g.x < 900 || g.start !== undefined || /^S\d/.test(g.id)) continue; const prev = i ? sigs[i - 1].x : -Infinity;
       let x = g.x - 800; if (x < prev + 200) x = g.x - 500; if (x < prev + 200 || x < 300) continue;
       if (ROUTE.tunnel && x > ROUTE.tunnel.from - 30 && x < ROUTE.tunnel.to + 30) continue; L.push({ id: 'M' + g.id, x, of: g.id }); }
     return (ROUTE._dist = L); }
