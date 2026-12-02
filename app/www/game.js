@@ -5998,22 +5998,15 @@
       const d = nb.x - x0; if (d < 2 || d > FAR) continue;
       add(d, () => { const b = W3(d, RO(d, 2.9), 0), t = W3(d, RO(d, 2.9), 3.6); if (!b || !t) return; c.strokeStyle = '#3a3a3a'; c.lineWidth = Math.max(1, 0.12 * b.k); c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(t.x, t.y); c.stroke(); neutralFace(c, t.x, t.y - 0.6 * b.k, Math.max(2, 0.55 * b.k), nb.kind); });
     }
-    // sinyal di kiri rel
+    // sinyal di kiri rel: model 3D modern (gantri di jalur ganda), proyeksi kamera kabin
     for (const sig of ROUTE.signals) {
       const d = sig.x - x0; if (d < 2 || d > FAR) continue;
       add(d, () => {
-        const b = W3(d, -2.8, 0), t = W3(d, -2.8, 5.6); if (!b || !t) return;
-        if (sig.sema) { const sp = W3(d, -2.8, 7.2); if (sp) semaphoreHead(c, sp.x, sp.y + 7.2 * b.k, b.k, st.sig ? st.sig[sig.id] : 'R', sig.id); return; }
-        c.strokeStyle = '#3a3a3a'; c.lineWidth = Math.max(1, 0.18 * b.k); c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(t.x, t.y); c.stroke();
-        const w = 0.7 * b.k, hh = 2.0 * b.k;
-        c.fillStyle = '#1b1d1f'; roundRect(c, t.x - w / 2, t.y - hh, w, hh, w * 0.3); c.fill();
-        if (sig.route) routeInd(c, t.x, t.y - hh, b.k, sig.route, (st.sig ? st.sig[sig.id] : 'R') === 'Y');
-        const asp = st.sig ? st.sig[sig.id] : 'R';
-        [['R', '#ff4b3a'], ['Y', '#ffc42b'], ['G', '#3bff8a']].forEach(([a, col], k) => {
-          const on = asp === a, ly = t.y - hh + (k + 0.5) * (hh / 3);
-          c.fillStyle = on ? col : 'rgba(80,80,80,0.6)'; c.beginPath(); c.arc(t.x, ly, w * 0.3, 0, 7); c.fill();
-          if (on) { const gl = c.createRadialGradient(t.x, ly, 0, t.x, ly, w * 2.2); gl.addColorStop(0, col + 'aa'); gl.addColorStop(1, col + '00'); c.fillStyle = gl; c.beginPath(); c.arc(t.x, ly, w * 2.2, 0, 7); c.fill(); }
-        });
+        const b = W3(d, -2.8, 0); if (!b) return; const asp = st.sig ? st.sig[sig.id] || 'R' : 'R', kind = sigKind(sig), oL = -2.8;
+        const o = kind === 'gantry' ? { span: 2.8 + dblO(sig.x) + 2.6, t1: 2.8, t2: 2.8 + dblO(sig.x) } : { route: sig.route, atp: !!ROUTE.hst };
+        const M = SIG3D.model(kind, asp, sig.id, o, b.k < 7), camY = PO0 - SEAT - oL;
+        const proj = (q) => W3(d + q[0], oL + q[1], q[2]), view = (q) => [-d - q[0], camY - q[1], EH - q[2], d + q[0]];
+        SIG3D.draw(c, M, proj, view, Object.assign(SIG3D.env(night, !night && (MIS.dusk && dayP(st.clock) < 0.35), storm ? 0.4 : 0), { pool: true }));
       });
     }
     // stasiun: peron & bangunan di kiri, peron penumpang di kanan
@@ -6906,14 +6899,10 @@
         }); }
       // sinyal langsir di ujung jalur simpan & jalur dipo (di sisi kiri tiap jalur, menghadap kereta yang akan keluar)
       for (const sg of YD.sigs || []) { const d = sg.x - x0; if (d < 2 || d > FAR) continue; // sinyal berangkat jalur 2/3 & sinyal masuk (tampak belakang)
-        add(d, () => { const b = W3(d, sg.o, 0), t = W3(d, sg.o, 5.6); if (!b || !t) return; c.strokeStyle = '#3a3a3a'; c.lineWidth = Math.max(1, 0.18 * b.k); c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(t.x, t.y); c.stroke();
-          const w = 0.7 * b.k, hh = 2.0 * b.k; c.fillStyle = sg.back ? '#2a2d30' : '#1b1d1f'; roundRect(c, t.x - w / 2, t.y - hh, w, hh, w * 0.3); c.fill();
-          if (sg.back) { c.strokeStyle = 'rgba(160,166,172,0.5)'; c.lineWidth = 1; c.strokeRect(t.x - w * 0.3, t.y - hh * 0.85, w * 0.6, hh * 0.7); return; } // punggung kepala sinyal
-          const asp = st.sig ? st.sig[sg.id] || 'R' : 'R';
-          [['R', '#ff4b3a'], ['Y', '#ffc42b'], ['G', '#3bff8a']].forEach(([a, col], k) => { const on = asp === a, ly = t.y - hh + (k + 0.5) * (hh / 3); c.fillStyle = on ? col : 'rgba(80,80,80,0.6)'; c.beginPath(); c.arc(t.x, ly, w * 0.3, 0, 7); c.fill();
-            if (on) { const gl = c.createRadialGradient(t.x, ly, 0, t.x, ly, w * 2.2); gl.addColorStop(0, col + 'aa'); gl.addColorStop(1, col + '00'); c.fillStyle = gl; c.beginPath(); c.arc(t.x, ly, w * 2.2, 0, 7); c.fill(); } });
-          if (b.k > 8) { c.fillStyle = '#f4f1e8'; c.fillRect(t.x - 0.45 * b.k, t.y + 0.15 * b.k, 0.9 * b.k, 0.4 * b.k); c.fillStyle = '#1d2a2b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${Math.round(0.3 * b.k)}px "Big Shoulders Display", sans-serif`; c.fillText(sg.label || sg.id, t.x, t.y + 0.35 * b.k); c.textAlign = 'start'; c.textBaseline = 'alphabetic'; } }); }
-      for (const sg of yardSignals()) { const d = sg.x - x0; if (d < 2 || d > FAR) continue; add(d, () => { const b = W3(d, sg.o - 1.9, 0); if (!b || b.k < 0.8) return; dwarfSignal(c, b.x, b.y, b.k, sg.id, 0.4 + 0.6 * dawnK); }); }
+        add(d, () => { const b = W3(d, sg.o, 0); if (!b) return; const asp = st.sig ? st.sig[sg.id] || 'R' : 'R', M = SIG3D.model('main', asp, sg.label || sg.id, { route: sg.route, atp: !!ROUTE.hst }, b.k < 7), cw = PO0 - SEAT, E = SIG3D.env(night, !night && MIS.dusk && dayP(st.clock) < 0.35, 0);
+          if (sg.back) SIG3D.draw(c, M, (q) => W3(d - q[0], sg.o - q[1], q[2]), (q) => [d - q[0], -(cw - (sg.o - q[1])), EH - q[2], d - q[0]], E); // punggung sinyal untuk arah sebaliknya
+          else SIG3D.draw(c, M, (q) => W3(d + q[0], sg.o + q[1], q[2]), (q) => [-d - q[0], cw - sg.o - q[1], EH - q[2], d + q[0]], Object.assign(E, { pool: true })); }); } // sinyal berangkat jalur 2/3 & sinyal masuk: model 3D modern
+      for (const sg of yardSignals()) { const d = sg.x - x0; if (d < 2 || d > FAR) continue; add(d, () => { const b = W3(d, sg.o - 1.9, 0); if (!b || b.k < 0.8) return; const oL = sg.o - 1.9, M = SIG3D.model('dwarf', 'B', sg.id, {}, b.k < 7), camY = PO0 - SEAT - oL; SIG3D.draw(c, M, (q) => W3(d + q[0], oL + q[1], q[2]), (q) => [-d - q[0], camY - q[1], EH - q[2], d + q[0]], SIG3D.env(false, false, dawnK)); }); } // sinyal langsir biru-putih 3D
       // tiang lampu sorot tinggi di antara jalur simpan
       for (const [lx, lo] of yardMasts()) { const d = lx - x0; if (d < 2 || d > FAR) continue; add(d, () => { const b = W3(d, lo, 0), t = W3(d, lo, 16); if (!b || !t) return;
         c.strokeStyle = mix('#5b636b', '#2a2e36', dawnK); c.lineWidth = Math.max(1, 0.25 * b.k); c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(t.x, t.y); c.stroke();
@@ -13338,6 +13327,104 @@
   }
 
   // penunjuk jalur (route indicator): kotak hitam dengan angka jalur menyala putih di atas kepala sinyal masuk
+
+  // ---------- persinyalan modern 3D (dari prototipe yang disetujui): model sinyal dibangun sekali per aspek (di-cache), lalu
+  // diproyeksikan dengan kamera kabin (3D) atau pandangan serong 3/4 di tampilan samping. x = sepanjang rel (maju +), y = lateral (kanan +), z = naik.
+  // Sinyal menghadap -x (ke kereta datang). Jenis: utama 3 aspek, masuk (+ penunjuk jalur LED), gantri jalur ganda, semafor heritage, langsir. ----------
+  const SIG3D = (() => {
+    let F = null, LI = null, LB = null, LO = false;
+    const hx = (h) => { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
+    const face = (pts, col, n, o = {}) => F.push(Object.assign({ pts, col, n, rgb: hx(col) }, o));
+    function box(x0, x1, y0, y1, z0, z1, col, o = {}) { const v = (x, y, z) => [x, y, z];
+      face([v(x0, y0, z1), v(x1, y0, z1), v(x1, y1, z1), v(x0, y1, z1)], col, [0, 0, 1], o); face([v(x0, y0, z0), v(x1, y0, z0), v(x1, y0, z1), v(x0, y0, z1)], col, [0, -1, 0], o);
+      face([v(x0, y1, z0), v(x0, y1, z1), v(x1, y1, z1), v(x1, y1, z0)], col, [0, 1, 0], o); face([v(x0, y0, z0), v(x0, y0, z1), v(x0, y1, z1), v(x0, y1, z0)], col, [-1, 0, 0], o);
+      face([v(x1, y0, z0), v(x1, y1, z0), v(x1, y1, z1), v(x1, y0, z1)], col, [1, 0, 0], o); }
+    function cyl(x, y, z0, z1, r, col, n = 6) { for (let k = 0; k < n; k++) { const a0 = k / n * 6.283, a1 = (k + 1) / n * 6.283, am = (a0 + a1) / 2; face([[x + Math.cos(a0) * r, y + Math.sin(a0) * r, z0], [x + Math.cos(a1) * r, y + Math.sin(a1) * r, z0], [x + Math.cos(a1) * r, y + Math.sin(a1) * r, z1], [x + Math.cos(a0) * r, y + Math.sin(a0) * r, z1]], col, [Math.cos(am), Math.sin(am), 0]); } }
+    function plate(x, yc, zc, w, h, r, col, o = {}) { const pts = []; const cs = [[w / 2 - r, h / 2 - r, 0], [-w / 2 + r, h / 2 - r, 1], [-w / 2 + r, -h / 2 + r, 2], [w / 2 - r, -h / 2 + r, 3]];
+      for (const [cy0, cz0, q] of cs) for (let k = 0; k <= (LO ? 1 : 3); k++) { const a = (q + k / (LO ? 1 : 3)) * Math.PI / 2; pts.push([x, yc + cy0 + Math.cos(a) * r, zc + cz0 + Math.sin(a) * r]); }
+      face(pts.reverse(), col, [-1, 0, 0], o); }
+    function disc(x, y, z, r, col, o = {}) { const pts = [], n = LO ? 8 : 14; for (let k = 0; k < n; k++) { const a = -k / n * 6.283; pts.push([x, y + Math.cos(a) * r, z + Math.sin(a) * r]); } face(pts, col, [-1, 0, 0], o); }
+    function hood(x, y, z, r, len, col) { if (LO) return; const n = 5; for (let k = 0; k < n; k++) { const a0 = k / n * Math.PI, a1 = (k + 1) / n * Math.PI, am = (a0 + a1) / 2;
+      face([[x, y + Math.cos(a0) * r, z + Math.sin(a0) * r], [x - len, y + Math.cos(a0) * r, z + Math.sin(a0) * r * 0.92], [x - len, y + Math.cos(a1) * r, z + Math.sin(a1) * r * 0.92], [x, y + Math.cos(a1) * r, z + Math.sin(a1) * r]], col, [0, Math.cos(am), Math.sin(am)], { two: true, bias: -0.03 }); } }
+    const LC = { R: '#ff3b2e', Y: '#ffc42b', G: '#2bff86', W: '#f4f6ff', B: '#3b7bff' };
+    function lamp(x, y, z, r, color, on, hl = 0.22) { disc(x + 0.01, y, z, r * 1.25, '#0b0c0e', { bias: -0.01 }); disc(x - 0.005, y, z, r, on ? color : '#1c1d22', { emis: on, lens: !on, bias: -0.02, lc: color });
+      if (on) LI.push({ p: [x - 0.08, y, z], col: color, r }); if (hl) hood(x - 0.005, y, z, r * 1.3, hl, '#101114'); }
+    const label = (x, yc, zc, w, h, text, fg, o = {}) => LB.push(Object.assign({ x, yc, zc, w, h, text, fg }, o));
+    const MAST = '#9aa3a9', STEEL = '#6f7a82', BLACK = '#121316', CONC = '#a8a397', RAIL = '#d6b83a';
+    function ladderPlatform(x, y, zt) { if (LO) return;
+      for (const dy of [-0.18, 0.18]) box(x + 0.16, x + 0.2, y + dy - 0.02, y + dy + 0.02, 0.4, zt, STEEL);
+      for (let z = 0.7; z < zt; z += 0.4) box(x + 0.16, x + 0.2, y - 0.18, y + 0.18, z, z + 0.03, STEEL);
+      box(x - 0.55, x + 0.45, y - 0.55, y + 0.55, zt - 0.06, zt, '#59626a');
+      for (const [ax, ay] of [[-0.55, -0.55], [-0.55, 0.55], [0.45, -0.55], [0.45, 0.55]]) box(x + ax - 0.02, x + ax + 0.02, y + ay - 0.02, y + ay + 0.02, zt, zt + 0.9, RAIL);
+      for (const zz of [0.42, 0.86]) { box(x - 0.55, x + 0.45, y - 0.57, y - 0.53, zt + zz, zt + zz + 0.05, RAIL); box(x - 0.55, x + 0.45, y + 0.53, y + 0.57, zt + zz, zt + zz + 0.05, RAIL); } }
+    function head3(x, y, zc, asp, bigPlate = true) { plate(x - 0.12, y, zc, 0.78, 2.05, 0.3, '#f2f2ee'); plate(x - 0.13, y, zc, 0.68, 1.95, 0.26, BLACK, { bias: -0.005 });
+      box(x - 0.1, x + 0.06, y - 0.36, y + 0.36, zc - 1.0, zc + 1.0, '#1a1b1f'); [['R', 0.6], ['Y', 0], ['G', -0.6]].forEach(([k, dz]) => lamp(x - 0.14, y, zc + dz, 0.15, LC[k], asp === k)); }
+    function mainSig(asp, id, o) { box(-0.45, 0.45, -0.45, 0.45, 0, 0.45, CONC); box(-0.11, 0.11, -0.11, 0.11, 0.45, 6.3, MAST); ladderPlatform(0, 0, 4.0); head3(0, 0, 5.35, asp);
+      plate(-0.12, 0, 3.35, 0.62, 0.42, 0.05, '#f7f7f2'); label(-0.13, 0, 3.35, 0.62, 0.42, id, '#111');
+      if (o.atp) { plate(-0.12, 0, 2.75, 0.5, 0.36, 0.04, '#1d4fa0'); label(-0.13, 0, 2.75, 0.5, 0.36, 'ATP', '#fff'); }
+      if (o.route) { plate(-0.12, 0, 7.0, 0.62, 0.7, 0.08, '#f2f2ee'); plate(-0.13, 0, 7.0, 0.54, 0.62, 0.06, BLACK, { bias: -0.005 }); box(-0.1, 0.06, -0.04, 0.04, 6.3, 6.65, MAST); label(-0.14, 0, 7.0, 0.54, 0.62, o.route, '#ffffff', { led: true, on: asp !== 'R' }); } }
+    function gantry(asp, id, o) { const y1 = o.span; // kaki kiri di sisi kiri jalur 1, kaki kanan di luar jalur 2
+      for (const y of [0, y1]) { box(-0.5, 0.5, y - 0.5, y + 0.5, 0, 0.4, CONC); box(-0.16, 0.16, y - 0.16, y + 0.16, 0.4, 7.4, MAST); }
+      box(-0.2, 0.2, -0.2, y1 + 0.2, 7.4, 7.55, MAST); box(-0.2, 0.2, -0.2, y1 + 0.2, 8.25, 8.4, MAST);
+      if (!LO) { for (let y = 0; y < y1; y += 0.7) box(-0.03, 0.03, y, y + 0.05, 7.55, 8.25, MAST); box(-0.6, 0.25, 0, y1, 7.35, 7.4, '#59626a'); }
+      const ty = o.t1; plate(-0.22, ty, 6.35, 0.78, 2.05, 0.3, '#f2f2ee'); plate(-0.23, ty, 6.35, 0.68, 1.95, 0.26, BLACK, { bias: -0.005 }); box(-0.2, -0.05, ty - 0.03, ty + 0.03, 7.35, 7.4, MAST);
+      box(-0.2, 0.0, ty - 0.36, ty + 0.36, 5.35, 7.35, '#1a1b1f'); [['R', 0.6], ['Y', 0], ['G', -0.6]].forEach(([k, dz]) => lamp(-0.24, ty, 6.35 + dz, 0.15, LC[k], asp === k));
+      plate(-0.22, ty + 1.05, 6.6, 0.55, 0.55, 0.04, '#1d4fa0'); label(-0.23, ty + 1.05, 6.6, 0.55, 0.55, '▲', '#f2c230'); plate(-0.22, ty - 1.0, 6.0, 0.62, 0.42, 0.05, '#f7f7f2'); label(-0.23, ty - 1.0, 6.0, 0.62, 0.42, id, '#111');
+      if (o.t2 !== undefined) { plate(0.2, o.t2, 6.35, 0.78, 2.05, 0.3, '#2a2c30', { two: true }); box(0.0, 0.2, o.t2 - 0.36, o.t2 + 0.36, 5.35, 7.35, '#1a1b1f'); } } // kepala jalur 2 untuk arah sebaliknya: tampak punggungnya
+    function sema(asp, id) { box(-0.4, 0.4, -0.4, 0.4, 0, 0.4, CONC);
+      for (const dy of [-0.12, 0.12]) box(-0.03, 0.03, dy - 0.03, dy + 0.03, 0.4, 7.6, '#3d4a3f');
+      if (!LO) for (let z = 0.6; z < 7.4; z += 0.45) box(-0.02, 0.02, -0.12, 0.12, z, z + 0.04, '#3d4a3f');
+      cyl(0, 0, 7.6, 7.85, 0.12, '#3d4a3f');
+      const ang = asp === 'R' ? 0 : -0.75, ca = Math.cos(ang), sa = Math.sin(ang), y0 = -0.15, z0 = 7.0;
+      const armQ = (u0, u1, wd) => [[u0, -wd / 2], [u1, -wd / 2], [u1, wd / 2], [u0, wd / 2]].map(([u, v]) => [-0.07, y0 - (u * ca - v * sa), z0 + (u * sa + v * ca)]);
+      face(armQ(0, 1.6, 0.28).reverse(), '#c8282e', [-1, 0, 0], { bias: -0.01 }); face(armQ(1.05, 1.17, 0.3).reverse(), '#f4f2ea', [-1, 0, 0], { bias: -0.015 });
+      plate(-0.08, 0.15, 6.4, 0.42, 0.42, 0.21, '#1a1b1f'); lamp(-0.1, 0.15, 6.4, 0.11, asp === 'R' ? LC.R : LC.G, true, 0.12);
+      plate(-0.06, 0, 4.6, 0.6, 0.4, 0.05, '#f7f7f2'); label(-0.07, 0, 4.6, 0.6, 0.4, id, '#111'); }
+    function dwarf() { box(-0.3, 0.3, -0.35, 0.35, 0, 0.25, CONC); box(-0.05, 0.15, -0.3, 0.3, 0.25, 1.05, '#1a1b1f'); plate(-0.06, 0, 0.65, 0.66, 0.8, 0.12, BLACK); lamp(-0.08, -0.14, 0.78, 0.1, LC.B, true, 0.1); lamp(-0.08, 0.14, 0.52, 0.1, LC.W, false, 0.1); }
+    const CACHE = new Map();
+    function model(kind, asp, id, o, lo) { const key = [kind, asp, id, o.route || '', o.atp ? 1 : 0, o.span || 0, o.t1 || 0, o.t2 === undefined ? '' : o.t2, lo ? 1 : 0].join('|'); let M = CACHE.get(key); if (M) return M;
+      F = []; LI = []; LB = []; LO = !!lo; if (kind === 'sema') sema(asp, id); else if (kind === 'dwarf') dwarf(); else if (kind === 'gantry') gantry(asp, id, o); else mainSig(asp, id, o);
+      for (const f of F) { let cx = 0, cy = 0, cz = 0; for (const q of f.pts) { cx += q[0]; cy += q[1]; cz += q[2]; } const n = f.pts.length; f.c = [cx / n, cy / n, cz / n]; }
+      M = { F, LI, LB }; if (CACHE.size > 400) CACHE.clear(); CACHE.set(key, M); return M; }
+    // E: { key:[r,g,b], amb:[r,g,b], dark:0..1, glow }, sun: arah cahaya di koordinat model
+    function draw(c, M, proj, view, E) {
+      const list = [];
+      for (const f of M.F) { const v = view(f.c); if (!f.two && v[0] * f.n[0] + v[1] * f.n[1] + v[2] * f.n[2] <= 0) continue; const pp = []; let ok = true; for (const q of f.pts) { const r = proj(q); if (!r) { ok = false; break; } pp.push(r); } if (!ok) continue; list.push([v[3] + (f.bias || 0), f, pp]); }
+      list.sort((a, b) => b[0] - a[0]);
+      const sun = E.sun, sl = Math.hypot(sun[0], sun[1], sun[2]);
+      for (const [, f, pp] of list) { c.beginPath(); for (let i = 0; i < pp.length; i++) i ? c.lineTo(pp[i].x, pp[i].y) : c.moveTo(pp[i].x, pp[i].y); c.closePath();
+        if (f.emis || f.lens) { let cx = 0, cy = 0; for (const q of pp) { cx += q.x; cy += q.y; } cx /= pp.length; cy /= pp.length; const rr = Math.max(1, Math.hypot(pp[0].x - cx, pp[0].y - cy));
+          const g = c.createRadialGradient(cx - rr * 0.25, cy - rr * 0.3, 0, cx, cy, rr); if (f.emis) { g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, f.lc); g.addColorStop(1, f.lc); } else { g.addColorStop(0, 'rgba(120,130,140,0.9)'); g.addColorStop(0.3, '#23252b'); g.addColorStop(1, '#0d0e11'); } c.fillStyle = g; c.fill();
+          if (f.emis && rr > 5) { c.fillStyle = 'rgba(255,255,255,0.25)'; for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283; c.beginPath(); c.arc(cx + Math.cos(a) * rr * 0.55, cy + Math.sin(a) * rr * 0.55, rr * 0.1, 0, 7); c.fill(); } } continue; } // butir LED
+        const d = Math.max(0, (f.n[0] * sun[0] + f.n[1] * sun[1] + f.n[2] * sun[2]) / sl), B = f.rgb;
+        c.fillStyle = `rgb(${Math.round(B[0] * (E.amb[0] + E.key[0] * d * 0.85))},${Math.round(B[1] * (E.amb[1] + E.key[1] * d * 0.85))},${Math.round(B[2] * (E.amb[2] + E.key[2] * d * 0.85))})`; c.fill(); }
+      // pelat: nomor sinyal, penunjuk jalur dari titik LED, ATP, panah penanda
+      for (const L of M.LB) { const a = proj([L.x, L.yc - L.w / 2, L.zc + L.h / 2]), b = proj([L.x, L.yc + L.w / 2, L.zc + L.h / 2]), d = proj([L.x, L.yc - L.w / 2, L.zc - L.h / 2]); if (!a || !b || !d) continue;
+        const ww = Math.hypot(b.x - a.x, b.y - a.y); if (ww < 7 || b.x < a.x) continue;
+        c.save(); c.setTransform(c.getTransform().multiply(new DOMMatrix([(b.x - a.x) / L.w, (b.y - a.y) / L.w, (d.x - a.x) / L.h, (d.y - a.y) / L.h, a.x, a.y]))); c.textAlign = 'center'; c.textBaseline = 'middle';
+        if (L.led) { c.fillStyle = L.on ? '#ffffff' : '#2a2c30'; const s = L.h * 0.12, g = { '1': ['00100', '01100', '00100', '00100', '01110'], '2': ['11110', '00001', '01110', '10000', '11111'], '3': ['11110', '00001', '01110', '00001', '11110'], '4': ['10010', '10010', '11111', '00010', '00010'] }[L.text] || ['01110', '10001', '10001', '10001', '01110'];
+          for (let r = 0; r < 5; r++) for (let q = 0; q < 5; q++) if (g[r][q] === '1') { c.beginPath(); c.arc(L.w / 2 + (q - 2) * s * 1.05, L.h / 2 + (r - 2) * s * 1.05, s * 0.42, 0, 7); c.fill(); } }
+        else { c.fillStyle = L.fg; c.font = `900 ${(L.h * 0.62).toFixed(3)}px "Big Shoulders Display", sans-serif`; c.fillText(L.text, L.w / 2, L.h * 0.53); }
+        c.restore(); }
+      // pendar lampu: bloom aditif (lebih besar saat gelap) & genangan cahaya berwarna di tanah
+      c.save(); c.globalCompositeOperation = 'lighter';
+      for (const Lg of M.LI) { const q = proj(Lg.p); if (!q) continue; const r = Math.max(1.2, Lg.r * q.k);
+        for (const [m, a] of [[2.2, 0.55], [6, 0.18 * E.glow], [15, 0.05 * E.glow]]) { const al = Math.round(clamp(a, 0, 1) * 255).toString(16).padStart(2, '0'), gg = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, r * m); gg.addColorStop(0, Lg.col + al); gg.addColorStop(1, Lg.col + '00'); c.fillStyle = gg; c.fillRect(q.x - r * m, q.y - r * m, r * m * 2, r * m * 2); }
+        if (E.dark > 0.3 && E.pool) { const gq = proj([Lg.p[0] - 6, Lg.p[1] + 0.8, 0.05]); if (gq) { const rx = r * 28, gg = c.createRadialGradient(gq.x, gq.y, 0, gq.x, gq.y, rx); gg.addColorStop(0, Lg.col + Math.round(0.12 * E.dark * 255).toString(16).padStart(2, '0')); gg.addColorStop(1, Lg.col + '00'); c.fillStyle = gg; c.save(); c.translate(gq.x, gq.y); c.scale(1, 0.25); c.beginPath(); c.arc(0, 0, rx, 0, 7); c.restore(); c.fill(); } } }
+      c.restore(); }
+    // lingkungan cahaya: siang / senja / malam
+    function env(night, dusk, dark) { if (night) return { sun: [0.2, 0.3, 0.9], key: [0.25, 0.28, 0.4], amb: [0.16, 0.18, 0.26], glow: 1.6, dark: 1 };
+      if (dusk) return { sun: [0.55, -0.35, 0.42], key: [1.0, 0.72, 0.5], amb: [0.36, 0.3, 0.42], glow: 1.0, dark: 0.55 };
+      const k = clamp(dark || 0, 0, 1); return { sun: [-0.45, 0.55, 0.7], key: [1 - 0.3 * k, 0.97 - 0.3 * k, 0.9 - 0.25 * k], amb: [0.5 - 0.2 * k, 0.53 - 0.2 * k, 0.6 - 0.2 * k], glow: 0.55 + k, dark: k }; }
+    return { model, draw, env };
+  })();
+  // tampilan samping: model sinyal diputar serong ±29° menghadap kamera (lampu & pelat terlihat), proyeksi ortografis
+  function sigSide(V, sx, base, ppm, kind, asp, id, o) { if (sx < -6 * ppm || sx > W + 6 * ppm) return;
+    const th = 0.5, sn = Math.sin(th), cs = Math.cos(th), M = SIG3D.model(kind, asp, id, o || {}, ppm < 6);
+    const proj = (q) => ({ x: sx + (-sn * q[0] + cs * q[1]) * ppm, y: base - q[2] * ppm + (q[0] * cs + q[1] * sn) * 0.1 * ppm, k: ppm }), view = (q) => [-cs, -sn, 0.15, q[0] * cs + q[1] * sn - 0.15 * q[2]];
+    const tw = V.night ? 0 : twiOf(V.p); SIG3D.draw(V.c, M, proj, view, SIG3D.env(V.night, !V.night && (tw > 0.35 || (MIS.dusk && V.p < 0.35)), V.storm ? 0.4 : 0)); }
+  // jenis sinyal dari data rute: semafor, gantri (jalur ganda), utama (+ penunjuk jalur), langsir
+  const sigKind = (sig) => (sig.sema ? 'sema' : ROUTE.double ? 'gantry' : 'main');
   function routeInd(c, x, yTop, u, label, on) { const w = 0.9 * u, h = 0.9 * u;
     c.fillStyle = '#121416'; roundRect(c, x - w / 2, yTop - h - 0.2 * u, w, h, 0.15 * u); c.fill(); c.strokeStyle = '#4b4f52'; c.lineWidth = Math.max(1, 0.06 * u); c.stroke();
     if (on) { c.fillStyle = '#fff6dc'; c.font = `900 ${Math.max(6, 0.75 * u).toFixed(1)}px "Big Shoulders Display", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(label, x, yTop - h / 2 - 0.2 * u); c.textAlign = 'start'; c.textBaseline = 'alphabetic';
@@ -13499,9 +13586,7 @@
     // sinyal
     for (const sig of ROUTE.signals) {
       if (sig.x < wx0 || sig.x > wx1) continue;
-      if (sig.sema) semaphoreHead(c, X(sig.x), gy, ppm, st.sig ? st.sig[sig.id] : 'R', sig.id);
-      else signalHead(c, X(sig.x), gy, ppm, st.sig ? st.sig[sig.id] : 'R', sig.id, false);
-      if (sig.route) routeInd(c, X(sig.x), gy - 6.2 * ppm, ppm, sig.route, (st.sig ? st.sig[sig.id] : 'R') === 'Y');
+      sigSide(V, X(sig.x), gy, ppm, sig.sema ? 'sema' : 'main', st.sig ? st.sig[sig.id] || 'R' : 'R', sig.id, { route: sig.route, atp: !!ROUTE.hst }); // sinyal modern 3D (serong 3/4)
     }
     // tanda landai (tanjakan / turunan) dalam permil
     for (const g of ROUTE.grades) {
@@ -14205,7 +14290,7 @@
       c.strokeStyle = mix('#ad5c40', '#2a2230', 0.5 * dawnK); c.lineWidth = Math.max(1.5, 0.4 * u); c.beginPath(); c.moveTo(dx0 - 0.2 * u, base - 0.8 * u); c.lineTo(dx0 - 0.2 * u, top + 2.6 * u); c.quadraticCurveTo(dx0 + dw / 2, top + 0.5 * u, dx0 + dw + 0.2 * u, top + 2.6 * u); c.lineTo(dx0 + dw + 0.2 * u, base - 0.8 * u); c.stroke(); // bingkai bata gerbang
       // lokomotif uap terparkir, moncong mencuat keluar dari pintu dipo
       for (const pk of Y.parked) if (pk.sid === -1) { c.save(); c.beginPath(); c.rect(-W, -H, X(sh.from) + 2.8 * u + W, H * 3); c.clip(); drawYardTrain(V, pk, yo(sh.o), kk); c.restore(); }
-      for (const sg of yardSignals()) if (sg.side < 0) { const sx = X(sg.x); if (sx > -20 && sx < W + 20) dwarfSignal(c, sx, yo(sg.o + 1.9), ppm * 0.95, sg.id, 0.4 + 0.6 * dawnK); }
+      for (const sg of yardSignals()) if (sg.side < 0) { const sx = X(sg.x); if (sx > -20 && sx < W + 20) sigSide(V, sx, yo(sg.o + 1.9), ppm * 0.95, 'dwarf', 'B', sg.id); } // sinyal langsir 3D
       for (const [mx, mo] of yardMasts()) if (mo < 0) yardMast(V, mx, mo);
       // menara air untuk lokomotif uap di sisi dipo (desain rinci yang sama dengan landmark Menara Air Depo)
       { const tx = X(sh.to + 6); if (tx > -12 * u && tx < W + 12 * u) drawLandmark(c, 'tower', tx, base, u * 0.62, { t: performance.now() / 1000, night: dawnK > 0.6, tone: (col) => (col[0] === '#' ? mix(col, '#181c24', 0.55 * dawnK) : col) }); }
@@ -14215,14 +14300,14 @@
     Y.sid.forEach((sd, i) => { const O = (x) => yardO(i, x), w0 = Y.rev ? Y.at - sd.m1 : sd.from, w1 = Y.rev ? Y.at - sd.from : sd.m1; track(O, Math.max(a0, w0), Math.min(b0, w1), 1.02 + i * 0.03, sd.parent < 0 ? () => 0 : (x) => yardO(sd.parent, x));
       if (Y.rev) { const bx = X(w1); c.save(); c.translate(bx, 0); c.scale(-1, 1); c.translate(-bx, 0); bufferStop(w1, sd.o, 1.02 + i * 0.03); c.restore(); } else bufferStop(sd.from, sd.o, 1.02 + i * 0.03);
       yardTurnout(V, Y, i, 1.02 + i * 0.03); });
-    for (const sg of yardSignals()) if (sg.side > 0) { const sx = X(sg.x); if (sx > -20 && sx < W + 20) dwarfSignal(c, sx, yo(sg.o + 1.9), ppm * 1.04, sg.id, 0.4 + 0.6 * dawnK); }
+    for (const sg of yardSignals()) if (sg.side > 0) { const sx = X(sg.x); if (sx > -20 && sx < W + 20) sigSide(V, sx, yo(sg.o + 1.9), ppm * 1.04, 'dwarf', 'B', sg.id); }
   }
   // kereta terparkir di jalur simpan depan (setelah kereta pemain: lebih dekat ke kamera) + tiang lampu sorot & petugas
   function drawYardFront(V) {
     const Y = ROUTE.yard; if (!Y) return;
     const { c, ppm, gy, X } = V, p = V.p, dawnK = yDawn(p), yo = (o) => gy + DBL_K * o * ppm;
     yardTrains().forEach((pk) => { if (pk.sid < 0 || pk.meet || pk.traffic) return; const sd = Y.sid[pk.sid]; drawYardTrain(V, pk, yo(sd.o), 1.04 + pk.sid * 0.04); });
-    for (const sg of Y.sigs || []) { const sx = X(sg.x); if (sx < -30 || sx > W + 30) continue; signalHead(c, sx, yo(sg.o), ppm * 1.02, V.st && V.st.sig ? V.st.sig[sg.id] || 'R' : 'R', sg.label || sg.id, false); } // sinyal berangkat jalur 2/3 & sinyal masuk (di depan kereta pemain)
+    for (const sg of Y.sigs || []) { const sx = X(sg.x); if (sx < -30 || sx > W + 30) continue; sigSide(V, sx, yo(sg.o), ppm * 1.02, 'main', V.st && V.st.sig ? V.st.sig[sg.id] || 'R' : 'R', sg.label || sg.id, { route: sg.route, atp: !!ROUTE.hst }); } // sinyal berangkat jalur 2/3 & sinyal masuk (di depan kereta pemain)
     // tiang lampu sorot tinggi di antara jalur simpan
     for (const [x, o] of yardMasts()) if (o > 0) yardMast(V, x, o);
     // petugas depo berompi oranye di antara jalur
