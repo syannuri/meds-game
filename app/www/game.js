@@ -13383,7 +13383,8 @@
     function dwarf() { box(-0.3, 0.3, -0.35, 0.35, 0, 0.25, CONC); box(-0.05, 0.15, -0.3, 0.3, 0.25, 1.05, '#1a1b1f'); plate(-0.06, 0, 0.65, 0.66, 0.8, 0.12, BLACK); lamp(-0.08, -0.14, 0.78, 0.1, LC.B, true, 0.1); lamp(-0.08, 0.14, 0.52, 0.1, LC.W, false, 0.1); }
     const CACHE = new Map();
     function model(kind, asp, id, o, lo) { const key = [kind, asp, id, o.route || '', o.atp ? 1 : 0, o.span || 0, o.t1 || 0, o.t2 === undefined ? '' : o.t2, lo ? 1 : 0].join('|'); let M = CACHE.get(key); if (M) return M;
-      F = []; LI = []; LB = []; LO = !!lo; if (kind === 'sema') sema(asp, id); else if (kind === 'dwarf') dwarf(); else if (kind === 'gantry') gantry(asp, id, o); else mainSig(asp, id, o);
+      F = []; LI = []; LB = []; LO = !!lo; if (kind === 'ghead') { box(-0.04, 0.04, -0.04, 0.04, 7.35, 8.0, MAST); head3(0, 0, 6.35, asp); plate(-0.12, 1.0, 6.6, 0.55, 0.55, 0.04, '#1d4fa0'); label(-0.13, 1.0, 6.6, 0.55, 0.55, '▲', '#f2c230'); plate(-0.12, -1.0, 6.0, 0.62, 0.42, 0.05, '#f7f7f2'); label(-0.13, -1.0, 6.0, 0.62, 0.42, id, '#111'); } // kepala sinyal gantri (tampilan samping)
+      else if (kind === 'sema') sema(asp, id); else if (kind === 'dwarf') dwarf(); else if (kind === 'gantry') gantry(asp, id, o); else mainSig(asp, id, o);
       for (const f of F) { let cx = 0, cy = 0, cz = 0; for (const q of f.pts) { cx += q[0]; cy += q[1]; cz += q[2]; } const n = f.pts.length; f.c = [cx / n, cy / n, cz / n]; }
       M = { F, LI, LB }; if (CACHE.size > 400) CACHE.clear(); CACHE.set(key, M); return M; }
     // E: { key:[r,g,b], amb:[r,g,b], dark:0..1, glow }, sun: arah cahaya di koordinat model
@@ -13423,6 +13424,19 @@
     const th = 0.42, sn = Math.sin(th), cs = Math.cos(th), SC = kind === 'dwarf' ? 1.5 : 1.55, u = ppm * SC, M = SIG3D.model(kind, asp, id, o || {}, u < 5); // tampilan samping: diperbesar (simbolis, seperti sinyal lama) agar jelas terbaca
     const proj = (q) => ({ x: sx + (-sn * q[0] + cs * q[1]) * u, y: base - q[2] * u + (q[0] * cs + q[1] * sn) * 0.1 * u, k: u * 1.9 }), view = (q) => [-cs, -sn, 0.15, q[0] * cs + q[1] * sn - 0.15 * q[2]]; // k diperbesar: pendar lampu lebih terlihat
     const tw = V.night ? 0 : twiOf(V.p), E = SIG3D.env(V.night, !V.night && (tw > 0.35 || (MIS.dusk && V.p < 0.35)), V.storm ? 0.4 : 0); E.glow = Math.max(E.glow, 0.9); E.amb = E.amb.map((v) => Math.max(v, 0.42)); SIG3D.draw(V.c, M, proj, view, E); } // siang pun pendar lampu terlihat; malam tiang tidak tenggelam total
+  // gantri jalur ganda di tampilan samping: kaki belakang (balik jalur 1) & kaki depan (luar jalur 2) bertumpuk sesuai kedalaman,
+  // balok rangka melintang di antaranya, kepala sinyal menggantung tepat di atas jalur 1 (sama dengan yang terlihat dari kabin)
+  function sigGantrySide(V, sx, gy, ppm, asp, id, o2) { if (sx < -14 * ppm || sx > W + 14 * ppm) return; const c = V.c, SC = 1.55, u = ppm * SC, SK = 0.42; // SK: geser layar per meter lateral (pandangan serong)
+    const xo = (o) => sx + o * SK * ppm, yo = (o) => gy + DBL_K * o * ppm, oF = -2.8, oN = o2 + 2.6, top = 7.4 * u, bt = 8.35 * u, dk = V.night ? 0.55 : MIS.dusk && V.p < 0.35 ? 0.78 : 1;
+    const col = (k) => `rgb(${[154, 163, 169].map((v) => Math.round(v * k * dk)).join(',')})`;
+    const leg = (o, k) => { const x = xo(o), yb = yo(o); c.fillStyle = col(0.7 * k); c.fillRect(x - 0.2 * u, yb - bt, 0.4 * u, bt); c.fillStyle = col(1.02 * k); c.fillRect(x - 0.2 * u, yb - bt, 0.15 * u, bt); c.fillStyle = `rgb(${Math.round(168 * dk)},${Math.round(163 * dk)},${Math.round(151 * dk)})`; c.fillRect(x - 0.5 * u, yb - 0.4 * u, 1.0 * u, 0.4 * u); };
+    const truss = () => { const x0 = xo(oF), y0 = yo(oF), x1 = xo(oN), y1 = yo(oN); c.strokeStyle = col(0.9); c.lineWidth = Math.max(1.5, 0.16 * u); c.beginPath(); c.moveTo(x0, y0 - top); c.lineTo(x1, y1 - top); c.moveTo(x0, y0 - bt); c.lineTo(x1, y1 - bt); c.stroke();
+      c.lineWidth = Math.max(1, 0.07 * u); c.beginPath(); const n = 10; for (let k = 0; k <= n; k++) { const t = k / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t; k ? c.lineTo(x, y - (k % 2 ? top : bt)) : c.moveTo(x, y - bt); } c.stroke();
+      c.fillStyle = col(0.6); c.beginPath(); c.moveTo(x0, y0 - top); c.lineTo(x1, y1 - top); c.lineTo(x1, y1 - top + 0.12 * u); c.lineTo(x0, y0 - top + 0.12 * u); c.fill(); }; // lorong perawatan di bawah balok
+    leg(oF, 0.82); truss(); // kaki belakang (balik jalur 1) & rangka melintang
+    sigSide(V, xo(0), gy, ppm, 'ghead', asp, id, {}); // kepala sinyal menggantung tepat di atas jalur 1
+    { const x2 = xo(o2), y2 = yo(o2), k = Math.max(1, 0.9 * u); c.fillStyle = `rgb(${Math.round(42 * dk)},${Math.round(44 * dk)},${Math.round(48 * dk)})`; c.fillRect(x2 - 0.36 * u, y2 - 7.35 * u, 0.72 * u, 2.0 * u); c.fillRect(x2 - 0.03 * u, y2 - top, 0.06 * u, 0.1 * u); } // punggung kepala sinyal jalur 2 (arah sebaliknya)
+    leg(oN, 1); } // kaki depan (di luar jalur 2, paling dekat kamera)
   // jenis sinyal dari data rute: semafor, gantri (jalur ganda), utama (+ penunjuk jalur), langsir
   const sigKind = (sig) => (sig.sema ? 'sema' : ROUTE.double ? 'gantry' : 'main');
   function routeInd(c, x, yTop, u, label, on) { const w = 0.9 * u, h = 0.9 * u;
@@ -13586,7 +13600,8 @@
     // sinyal
     for (const sig of ROUTE.signals) {
       if (sig.x < wx0 || sig.x > wx1) continue;
-      sigSide(V, X(sig.x), gy, ppm, sig.sema ? 'sema' : 'main', st.sig ? st.sig[sig.id] || 'R' : 'R', sig.id, { route: sig.route, atp: !!ROUTE.hst }); // sinyal modern 3D (serong 3/4)
+      if (!sig.sema && ROUTE.double) sigGantrySide(V, X(sig.x), gy, ppm, st.sig ? st.sig[sig.id] || 'R' : 'R', sig.id, dblO(sig.x)); // jalur ganda: sinyal digantung di gantri (sama dengan kabin)
+      else sigSide(V, X(sig.x), gy, ppm, sig.sema ? 'sema' : 'main', st.sig ? st.sig[sig.id] || 'R' : 'R', sig.id, { route: sig.route, atp: !!ROUTE.hst }); // sinyal modern 3D (serong 3/4)
     }
     // tanda landai (tanjakan / turunan) dalam permil
     for (const g of ROUTE.grades) {
