@@ -9432,6 +9432,7 @@
     drawYardTrainLight(LV);
     drawYardFront(LV);
     drawKilatSide(LV); // Kilat di jalur 2/3 lebih dekat ke kamera daripada papan chevron di sisi jalur 1
+    drawGantryFront(LV); // kaki depan gantri (di luar jalur 2) menutupi kereta yang lewat di belakangnya
     drawSparks(LV, dtReal, lat);
     drawSilo(LV, 'front');
     drawCrossings(LV, 'front', dtReal);
@@ -13426,19 +13427,21 @@
     const tw = V.night ? 0 : twiOf(V.p), E = SIG3D.env(V.night, !V.night && (tw > 0.35 || (MIS.dusk && V.p < 0.35)), V.storm ? 0.4 : 0); E.glow = Math.max(E.glow, 0.9); E.amb = E.amb.map((v) => Math.max(v, 0.42)); SIG3D.draw(V.c, M, proj, view, E); } // siang pun pendar lampu terlihat; malam tiang tidak tenggelam total
   // gantri jalur ganda di tampilan samping: kaki belakang (balik jalur 1) & kaki depan (luar jalur 2) bertumpuk sesuai kedalaman,
   // balok rangka melintang di antaranya, kepala sinyal menggantung tepat di atas jalur 1 (sama dengan yang terlihat dari kabin)
-  function sigGantrySide(V, sx, gy, ppm, asp, id, o2) { if (sx < -14 * ppm || sx > W + 14 * ppm) return; const c = V.c, SC = 1.55, u = ppm * SC, SK = 0.42; // SK: geser layar per meter lateral (pandangan serong)
+  function sigGantrySide(V, sx, gy, ppm, asp, id, o2, layer) { if (sx < -14 * ppm || sx > W + 14 * ppm) return; const c = V.c, SC = 1.55, u = ppm * SC, SK = 0.42; // SK: geser layar per meter lateral (pandangan serong)
     const xo = (o) => sx + o * SK * ppm, yo = (o) => gy + DBL_K * o * ppm, oF = -2.8, oN = o2 + 2.6, dk = V.night ? 0.55 : MIS.dusk && V.p < 0.35 ? 0.78 : 1;
-    const yB = yo(oN) - 7.4 * u, yT = yB - 0.95 * u; // balok bawah & atas mendatar (setinggi di kedua kaki): rangka tampak lurus, tidak menanjak
+    const yB = gy - 10.6 * ppm, yT = yB - 0.95 * u; // balok mendatar setinggi ±10,6 m di atas rel (jauh di atas atap & pantograf), sama di kedua kaki
     const col = (k) => `rgb(${[154, 163, 169].map((v) => Math.round(v * k * dk)).join(',')})`;
     const leg = (o, k) => { const x = xo(o), yb = yo(o); c.fillStyle = col(0.7 * k); c.fillRect(x - 0.2 * u, yT, 0.4 * u, yb - yT); c.fillStyle = col(1.02 * k); c.fillRect(x - 0.2 * u, yT, 0.15 * u, yb - yT); c.fillStyle = `rgb(${Math.round(168 * dk)},${Math.round(163 * dk)},${Math.round(151 * dk)})`; c.fillRect(x - 0.5 * u, yb - 0.4 * u, 1.0 * u, 0.4 * u); };
     const truss = () => { const x0 = xo(oF), x1 = xo(oN); c.fillStyle = col(0.95); c.fillRect(x0, yT - 0.08 * u, x1 - x0, 0.18 * u); c.fillRect(x0, yB - 0.1 * u, x1 - x0, 0.18 * u); // balok atas & bawah
       c.strokeStyle = col(0.85); c.lineWidth = Math.max(1, 0.07 * u); c.beginPath(); const n = Math.max(4, Math.round((x1 - x0) / (0.9 * u))); for (let k = 0; k <= n; k++) { const x = x0 + (x1 - x0) * k / n; k ? c.lineTo(x, k % 2 ? yB : yT) : c.moveTo(x, yT); } c.stroke(); // kisi zig-zag
       for (let k = 0; k <= n; k += 2) { const x = x0 + (x1 - x0) * k / n; c.fillStyle = col(0.75); c.fillRect(x - 0.04 * u, yT, 0.08 * u, yB - yT); }
       c.fillStyle = col(0.55); c.fillRect(x0, yB + 0.08 * u, x1 - x0, 0.1 * u); }; // lorong perawatan
+    if (layer === 'front') { leg(oN, 1); return; } // kaki depan di luar jalur 2: digambar setelah kereta (lebih dekat ke kamera), tidak tertimpa
     leg(oF, 0.82); truss(); // kaki belakang (balik jalur 1) & rangka melintang
     sigSide(V, xo(0), yB + 7.42 * u, ppm, 'ghead', asp, id, {}); // kepala sinyal menggantung dari balok, tepat di atas jalur 1
     { const x2 = xo(o2); c.fillStyle = `rgb(${Math.round(42 * dk)},${Math.round(44 * dk)},${Math.round(48 * dk)})`; c.fillRect(x2 - 0.04 * u, yB, 0.08 * u, 0.1 * u); c.fillRect(x2 - 0.36 * u, yB + 0.05 * u, 0.72 * u, 2.0 * u); } // punggung kepala sinyal jalur 2 (arah sebaliknya)
-    leg(oN, 1); } // kaki depan (di luar jalur 2, paling dekat kamera)
+  }
+  function drawGantryFront(V) { if (!ROUTE.double || !V.st) return; for (const sig of ROUTE.signals) { if (sig.sema || sig.x < V.wx0 - 30 || sig.x > V.wx1 + 30) continue; sigGantrySide(V, V.X(sig.x), V.gy, V.ppm, 'R', sig.id, dblO(sig.x), 'front'); } }
   // jenis sinyal dari data rute: semafor, gantri (jalur ganda), utama (+ penunjuk jalur), langsir
   const sigKind = (sig) => (sig.sema ? 'sema' : ROUTE.double ? 'gantry' : 'main');
   function routeInd(c, x, yTop, u, label, on) { const w = 0.9 * u, h = 0.9 * u;
@@ -13602,7 +13605,7 @@
     // sinyal
     for (const sig of ROUTE.signals) {
       if (sig.x < wx0 || sig.x > wx1) continue;
-      if (!sig.sema && ROUTE.double) sigGantrySide(V, X(sig.x), gy, ppm, st.sig ? st.sig[sig.id] || 'R' : 'R', sig.id, dblO(sig.x)); // jalur ganda: sinyal digantung di gantri (sama dengan kabin)
+      if (!sig.sema && ROUTE.double) sigGantrySide(V, X(sig.x), gy, ppm, st.sig ? st.sig[sig.id] || 'R' : 'R', sig.id, dblO(sig.x), 'back'); // jalur ganda: sinyal digantung di gantri (sama dengan kabin); kaki depan di lapisan depan
       else sigSide(V, X(sig.x), gy, ppm, sig.sema ? 'sema' : 'main', st.sig ? st.sig[sig.id] || 'R' : 'R', sig.id, { route: sig.route, atp: !!ROUTE.hst }); // sinyal modern 3D (serong 3/4)
     }
     // tanda landai (tanjakan / turunan) dalam permil
