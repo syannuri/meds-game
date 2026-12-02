@@ -3350,6 +3350,26 @@
       S.kilat = S.kilats[0] || null; // kompatibel: kilat terdekat
       if (S.gust > 0) S.gust = Math.max(0, S.gust - dt * 1.4);
     }
+    // lalu lintas lain di jalur ganda: KA barang batu bara & KA lokal melintas berlawanan arah di jalur 2 (di sela papasan kereta cepat)
+    if (ROUTE.double && !MIS.freight && S.mode === 'play') {
+      S.traffic = S.traffic || []; if (S.trafT === undefined) S.trafT = 18 + Math.random() * 12;
+      const fx = ROUTE.stations[ROUTE.stations.length - 1].x, T = ROUTE.tunnel, carL = (pk) => (pk.freight ? WAGON_LEN : COACH_LEN), tlen = (pk) => LOCO_LEN + pk.n * (carL(pk) + GAP);
+      if (S.phase === 'run') S.trafT -= dt;
+      if (S.trafT <= 0) { S.trafT = 40 + Math.random() * 35;
+        const fr = ((S.trafN = (S.trafN || 0) + 1) % 2) === 1, n = fr ? 12 + Math.floor(Math.random() * 5) : 4, sx = S.x + 1100 + S.v * 10, L = LOCO_LEN + n * ((fr ? WAGON_LEN : COACH_LEN) + GAP);
+        const busy = (S.kilats || []).some((K) => K.x + kilatLen() > S.x - TRAIN_LEN) || S.traffic.length > 0 || (S.kevt && (ROUTE.double.kilat ? ROUTE.double.kilat.events : []).some((ev, ei) => !S.kevt[ei] && ev.at > S.x && ev.at < S.x + 1600));
+        const tunBlock = T && T.to > S.x - 200 && T.from < sx + L + 200;
+        if (!busy && !tunBlock && sx + L < fx - 1200) {
+          const pk = { sid: 0, loco: 'cakra', n, freight: fr, flip: true, dyn: true, lit: true, moving: true, traffic: true, lat: (x) => dblO(x), nose: sx, v: (fr ? 50 + Math.random() * 15 : 75 + Math.random() * 15) / 3.6, honk: false, pass: false };
+          S.traffic.push(pk);
+          radio(fr ? 'KA barang batu bara mendekat di jalur 2, berlawanan arah. Tetap di jalur 1 dan balas klaksonnya.' : 'KA lokal Pangrango melintas di jalur 2 berlawanan arah. Siapkan salam klakson.', 5.5, ...((ROUTE.double.kilat && ROUTE.double.kilat.who) || ['Uchie', 'UC']));
+        } else S.trafT = 12; }
+      S.traffic = S.traffic.filter((pk) => { pk.nose -= pk.v * dt; const len = tlen(pk);
+        if (!pk.honk && pk.nose - S.x < 650) { pk.honk = true; Sound.farHorn(); pk.flash = 1.3; }
+        if (pk.flash > 0) pk.flash -= dt;
+        if (pk.nose < S.x && pk.nose + len > S.x - TRAIN_LEN && !pk.pass) { pk.pass = true; const rel = pk.v + S.v; if (rel > 8) { Sound.passBy(rel * 3.6); S.shake = Math.max(S.shake, 0.22 * clamp((rel - 8) / 90, 0, 1)); HAPT.buzz([14, 24, 10], 0); } }
+        return pk.nose + len > S.x - TRAIN_LEN - 450; });
+    }
     for (const e of S.events || []) if (!e.warned && S.x >= e.warnAt) { e.warned = true; radio(e.msg, 6.5, 'Rahmat', 'RH'); HAPT.buzz([16, 40, 16], 0); }
     stepChat(dt);
     if (S.x >= ROUTE.bufferStop - 0.5) fail(`Kereta menabrak penahan di ujung rel ${titleCase(finalStation().name)}.`);
@@ -6462,7 +6482,7 @@
     const ISL = YD && YD.station ? (() => { const eo = YD.sid[0].o - 1.9, pa = YD.at + PLAT_FROM, pb = YD.at + PLAT_TO, pts = []; if (pb - x0 < 1.4) return null;
       for (let d = 1.4; d < Math.min(FAR, 600); d += d < 40 ? 0.5 : d < 140 ? 2 : 8) { const wx = x0 + d, on = wx > pa && wx < pb, q = W3(d, on ? eo : -80, on ? 1 : 0); if (q) pts.push(q); } return pts.length > 1 ? pts : null; })() : null;
     const islClip = () => { if (!ISL) return false; const L = ISL[ISL.length - 1]; c.save(); c.beginPath(); ISL.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.lineTo(L.x, -H); c.lineTo(W * 3, -H); c.lineTo(W * 3, H * 3); c.lineTo(ISL[0].x, H * 3); c.closePath(); c.clip(); return true; };
-    if (YD || (ROUTE.meet && ROUTE.meet.liv)) { // emplasemen, atau kereta bersilang berlivery (Cakra NEO) di lintas tanpa emplasemen
+    if (YD || (ROUTE.meet && ROUTE.meet.liv) || (st.traffic && st.traffic.length)) { // emplasemen, kereta bersilang berlivery (Cakra NEO), atau KA barang/lokal di jalur 2
       const dawnK = yDawn(p), balY = balCol(null), slpY = mix('#6f6a63', '#8b857b', p), slpO = mix('#7d776e', '#9a948a', p);
       const balT = [mix('#6f665d', '#7c736a', p), mix('#a39889', '#b2a798', p), mix('#827869', '#8e8478', p)];
       // jalur depo memakai warna balas, bantalan & tekstur batu yang sama dengan jalur utama; tepi dalam balas berhenti di tepi balas induknya
@@ -14113,6 +14133,7 @@
   // kereta di emplasemen: terparkir + kereta yang sedang masuk
   function yardTrains() { const Y = ROUTE.yard; const L = Y ? Y.parked.concat(S && S.arr && Y.arrival ? [S.arr.pk] : []) : []; const MT = ROUTE.meet, m = S && S.meet;
     if (MT && MT.liv && m && m.phase === 'run') { if (!m.pk) m.pk = { sid: 0, loco: 'meet', n: MT.cars, flip: true, dyn: true, lit: true, meet: true, lat: (x) => 10 * meetK(x) }; m.pk.nose = m.x; m.pk.moving = true; L.push(m.pk); } // kereta yang bersilang (detail 3D di kabin)
+    if (S && S.traffic) for (const pk of S.traffic) L.push(pk); // KA barang / lokal yang melintas di jalur 2
     return L; }
   // lintasan kereta yang masuk: jalur emplasemen lalu jalur induknya (sampai jalur utama) di luar wesel
   // jalur yang dilalui kereta pemain: di emplasemen dengan rute masuk, kereta mengikuti wesel ke jalur samping (offset lateral)
@@ -14200,7 +14221,7 @@
   function drawYardFront(V) {
     const Y = ROUTE.yard; if (!Y) return;
     const { c, ppm, gy, X } = V, p = V.p, dawnK = yDawn(p), yo = (o) => gy + DBL_K * o * ppm;
-    yardTrains().forEach((pk) => { if (pk.sid < 0 || pk.meet) return; const sd = Y.sid[pk.sid]; drawYardTrain(V, pk, yo(sd.o), 1.04 + pk.sid * 0.04); });
+    yardTrains().forEach((pk) => { if (pk.sid < 0 || pk.meet || pk.traffic) return; const sd = Y.sid[pk.sid]; drawYardTrain(V, pk, yo(sd.o), 1.04 + pk.sid * 0.04); });
     for (const sg of Y.sigs || []) { const sx = X(sg.x); if (sx < -30 || sx > W + 30) continue; signalHead(c, sx, yo(sg.o), ppm * 1.02, V.st && V.st.sig ? V.st.sig[sg.id] || 'R' : 'R', sg.label || sg.id, false); } // sinyal berangkat jalur 2/3 & sinyal masuk (di depan kereta pemain)
     // tiang lampu sorot tinggi di antara jalur simpan
     for (const [x, o] of yardMasts()) if (o > 0) yardMast(V, x, o);
@@ -14398,6 +14419,10 @@
       const gg = c.createRadialGradient(nx, ny, 0, nx, ny, r * 1.6); gg.addColorStop(0, 'rgba(255,248,226,0.9)'); gg.addColorStop(1, 'rgba(255,248,226,0)'); c.fillStyle = gg; c.beginPath(); c.arc(nx, ny, r * 1.6, 0, 7); c.fill(); c.restore(); } }
   }
   function drawKilatSide(V) {
+    if (ROUTE.double && V.st && V.st.traffic) for (const pk of V.st.traffic) { // KA barang / lokal di jalur 2 (lebih jauh dari kamera)
+      const len = LOCO_LEN + pk.n * ((pk.freight ? WAGON_LEN : COACH_LEN) + GAP), mo = dblO(pk.nose + len / 2), yb = V.gy + DBL_K * mo * V.ppm; pk.oyAt = (x) => DBL_K * (dblO(x) - mo) * V.ppm; drawYardTrain(V, pk, yb, 1.04); // tiap irisan mengikuti lengkung jalur 2 (melebar di stasiun)
+      const hx = V.X(pk.nose) - 0.4 * V.ppm, hy = yb - 3.0 * V.ppm * 1.04; if (hx > -40 && hx < W + 40) { const nightK = V.night || V.p < 0.3 || (V.tf || 0) > 0.2, FL = pk.flash > 0 ? Math.pow(Math.max(0, Math.sin(pk.flash * Math.PI * 3.2)), 0.6) : 0, gr = (nightK ? 3.6 : 1.5) * V.ppm * (1 + 1.6 * FL);
+        V.c.save(); V.c.globalCompositeOperation = 'lighter'; const g = V.c.createRadialGradient(hx, hy, 0, hx, hy, gr); g.addColorStop(0, `rgba(255,240,200,${nightK ? 0.7 : 0.45})`); g.addColorStop(1, 'rgba(255,240,200,0)'); V.c.fillStyle = g; V.c.beginPath(); V.c.arc(hx, hy, gr, 0, 7); V.c.fill(); V.c.restore(); } } // lampu depan & salam kedip
     if (!ROUTE.double || !V.st || !V.st.kilats) return;
     V.st.kilats.slice().sort((a, b) => +a.t3 - +b.t3).forEach((K) => drawKilatOne(V, K)); // jalur 3 (lebih dekat kamera) digambar terakhir
   }
