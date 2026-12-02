@@ -17567,6 +17567,7 @@ c.restore();
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.36)');
     c.fillStyle = vg; c.fillRect(0, H * 0.75, W, H * 0.25);
   }
+  let FOG_CV = null;
   function drawFog(V) {
     const { c, ppm, gy, X, st, p } = V;
     const f = fogAt(st.x + 30);
@@ -17586,8 +17587,12 @@ c.restore();
       c.fillStyle = g;
       // kereta pemain paling dekat kamera: kabut di atas rangkaian jauh lebih tipis agar kereta tetap jelas (tidak tampak transparan)
       const TS = CINE.raw && mode === 'play' && st === S ? CINE.raw : null; // koordinat sebelum zoom sinematik (sama dengan kanvas ini)
-      if (TS) { const pad = 6; c.save(); c.beginPath(); c.rect(0, 0, W, H); c.rect(TS.x0 - pad, TS.top - pad, TS.x1 - TS.x0 + 2 * pad, TS.bottom - TS.top + 2 * pad); c.clip('evenodd'); c.fillRect(0, 0, W, H); c.restore();
-        c.save(); c.globalAlpha = 0.32; c.fillRect(TS.x0 - pad, TS.top - pad, TS.x1 - TS.x0 + 2 * pad, TS.bottom - TS.top + 2 * pad); c.restore(); }
+      if (TS) { // kabut digambar di kanvas terpisah, lalu ditipiskan di atas kereta dengan tepi bergradasi lembut (tanpa garis/kotak)
+        const cv0 = c.canvas; if (!FOG_CV) FOG_CV = document.createElement('canvas'); if (FOG_CV.width !== cv0.width || FOG_CV.height !== cv0.height) { FOG_CV.width = cv0.width; FOG_CV.height = cv0.height; }
+        const fc2 = FOG_CV.getContext('2d'), T = c.getTransform(); fc2.setTransform(1, 0, 0, 1, 0, 0); fc2.clearRect(0, 0, FOG_CV.width, FOG_CV.height); fc2.setTransform(T); fc2.fillStyle = g; fc2.fillRect(0, 0, W, H);
+        const fe = Math.max(10, 2.6 * ppm), N = 10, a1 = 1 - Math.pow(0.3, 1 / N); fc2.globalCompositeOperation = 'destination-out'; fc2.fillStyle = `rgba(0,0,0,${a1.toFixed(4)})`;
+        for (let k = 0; k < N; k++) { const r = fe * (1 - k / N) - fe * 0.35; fc2.beginPath(); roundRect(fc2, TS.x0 - r, TS.top - r, TS.x1 - TS.x0 + 2 * r, TS.bottom - TS.top + 2 * r, Math.max(2, r + fe * 0.4)); fc2.fill(); } // lapisan bertumpuk: tengah ±70% lebih tipis, memudar ke luar
+        fc2.globalCompositeOperation = 'source-over'; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(FOG_CV, 0, 0); c.restore(); }
       else c.fillRect(0, 0, W, H);
       // sorot lampu depan (kereta listrik/cepat: satu berkas lembut di drawSoftHeadlight, tidak digandakan di sini)
       if (!ELEC()) { c.save(); c.globalCompositeOperation = 'lighter';
