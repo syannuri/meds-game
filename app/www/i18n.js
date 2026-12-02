@@ -800,6 +800,7 @@
 "PASIR": "SAND"
 };
   var P = [
+  [/^Sinyal muka (\w+) kuning: sinyal (\w+) di depan tidak hijau\. Bersiap melambat\.$/, "Distant signal $1 is yellow: signal $2 ahead is not green. Prepare to slow down."],
   [/^Pasir ditabur ke rel\. Cengkeraman roda pulih selama (\d+) detik\.$/, "Sand applied to the rails. Wheel grip restored for $1 seconds."],
   [/^Bus (.+?) berangkat\. Balapan dimulai!$/, "Bus $1 has departed. The race is on!"],
   [/^Bus (.+?) tertahan palang perlintasan!$/, "Bus $1 is held at the crossing barriers!"],
