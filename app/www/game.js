@@ -17159,6 +17159,155 @@
 
   // ---------- gedung kota bergaya nyata (dipakai tampilan samping & kokpit) ----------
   // o: { seed, night, haze(0..1), sunR(1 = matahari di kanan), glass, warm(rgb string), lit(0..1) }
+  // ---------- kendaraan jalan tol layang: sedan, SUV, minibus, pikap, bus, truk boks, truk kontainer, truk tangki (tampak samping, detail) ----------
+  // s = piksel per meter; (x, y) = titik tengah kendaraan di permukaan jalan; v = { kind, dir (+1 ke kanan), col, seed }; o = { night, dusk, haze }
+  const HWY_KINDS = {
+    sedan: { L: 4.6 }, suv: { L: 4.7 }, mpv: { L: 4.8 }, pickup: { L: 5.2 }, bus: { L: 12 }, box: { L: 8.4 }, cont: { L: 16.5 }, tank: { L: 14 },
+  };
+  function hwyVehicle(c, x, y, s, v, o) {
+    const night = !!o.night, dusk = !!o.dusk, k = v.kind, L = HWY_KINDS[k].L, dir = v.dir;
+    const tone = (col, d = 0) => { let cc = col; if (night) cc = mix(cc, '#0c1020', 0.62); else if (dusk) cc = mix(cc, '#4a3048', 0.22); if (d) cc = mix(cc, '#000000', d); if (o.haze) cc = mix(cc, o.hazeCol || '#c8c4cc', o.haze); return cc; };
+    const glass = night ? '#0c1220' : dusk ? '#2c2a44' : '#2a3a4c', glassHi = night ? 'rgba(120,140,180,0.18)' : 'rgba(220,235,250,0.45)';
+    c.save(); c.translate(x, y); c.scale(dir * s, s); c.lineJoin = 'round';
+    const P = (pts) => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); };
+    const wheel = (wx, r = 0.34) => { c.fillStyle = '#121316'; c.beginPath(); c.arc(wx, -r, r, 0, 7); c.fill(); c.fillStyle = night ? '#3a3e46' : '#9aa1a8'; c.beginPath(); c.arc(wx, -r, r * 0.5, 0, 7); c.fill(); c.fillStyle = '#2a2d33'; c.beginPath(); c.arc(wx, -r, r * 0.16, 0, 7); c.fill(); };
+    const arch = (wx, r = 0.34) => { c.fillStyle = '#0d0e10'; c.beginPath(); c.arc(wx, -r, r * 1.18, Math.PI, 0); c.closePath(); c.fill(); };
+    const win = (pts) => { P(pts); c.fillStyle = glass; c.fill(); let x0 = 1e9, y0 = 1e9, y1 = -1e9; for (const [px, py] of pts) { x0 = Math.min(x0, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); } c.save(); c.clip(); c.fillStyle = glassHi; c.beginPath(); c.moveTo(x0 + 0.35, y0); c.lineTo(x0 + 0.75, y0); c.lineTo(x0 + 0.35, y1); c.lineTo(x0 - 0.05, y1); c.fill(); c.restore(); }; // kaca gelap + kilau miring
+    const line = (x0, y0, x1, y1, col, w = 0.05) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
+    const head = (hx, hy, w = 0.22, h = 0.14) => { c.fillStyle = night || dusk ? '#fff6d8' : '#e9eef2'; c.fillRect(hx - w, hy - h / 2, w, h); };
+    const tail = (tx, ty, w = 0.12, h = 0.2) => { c.fillStyle = night ? '#ff3a2a' : '#b8261c'; c.fillRect(tx, ty - h / 2, w, h); };
+    const lights = []; // [x, y, 'h'|'t'] untuk pendar malam
+    // bayangan di bawah kendaraan
+    c.fillStyle = 'rgba(0,0,0,0.28)'; c.beginPath(); c.ellipse(0, -0.02, L * 0.52, 0.12, 0, 0, 7); c.fill();
+    const body = tone(v.col), bodyD = tone(v.col, 0.25), bodyL = night ? body : mix(body, '#ffffff', 0.28);
+    if (k === 'sedan' || k === 'suv' || k === 'mpv') {
+      const H = k === 'sedan' ? 1.45 : k === 'suv' ? 1.78 : 1.85, h = L / 2;
+      const shape = k === 'sedan'
+        ? [[-h, -0.38], [-h, -0.84], [-h + 0.12, -0.95], [-h + 0.4, -1.0], [-1.35, -1.03], [-1.05, -1.25], [-0.7, -1.4], [-0.35, -H], [0.3, -H], [0.62, -1.4], [0.9, -1.22], [1.18, -1.04], [h - 0.35, -0.94], [h - 0.1, -0.86], [h, -0.7], [h, -0.38]] // sedan modern: atap melengkung fastback
+        : k === 'suv'
+          ? [[-h, -0.4], [-h, -1.0], [-h + 0.1, -H + 0.08], [-h + 0.3, -H], [0.75, -H], [1.3, -1.12], [h - 0.15, -1.0], [h, -0.82], [h, -0.4]]
+          : [[-h, -0.4], [-h, -1.05], [-h + 0.12, -H + 0.1], [-h + 0.35, -H], [0.95, -H], [1.75, -1.15], [h - 0.1, -1.02], [h, -0.84], [h, -0.4]];
+      P(shape); c.fillStyle = body; c.fill();
+      c.fillStyle = bodyD; c.fillRect(-h, -0.62, L, 0.24); // rok bawah lebih gelap
+      c.fillStyle = bodyL; c.fillRect(-h + 0.2, -0.98, L - 0.45, 0.05); // garis bahu memantulkan cahaya
+      if (k === 'sedan') { win([[-1.18, -1.04], [-0.95, -1.22], [-0.65, -1.35], [-0.33, -1.39], [0.28, -1.39], [0.55, -1.33], [0.8, -1.2], [1.02, -1.04]]); c.fillStyle = body; c.fillRect(-0.12, -1.4, 0.09, 0.38); }
+      else if (k === 'suv') { win([[-h + 0.28, -1.08], [-h + 0.4, -H + 0.1], [0.7, -H + 0.1], [1.18, -1.08]]); c.fillStyle = body; c.fillRect(-0.35, -H + 0.1, 0.09, H - 1.18); c.fillRect(-1.45, -H + 0.1, 0.08, H - 1.18); }
+      else { win([[-h + 0.3, -1.1], [-h + 0.42, -H + 0.12], [0.9, -H + 0.12], [1.6, -1.1]]); c.fillStyle = body; for (const px of [-1.3, -0.2]) c.fillRect(px, -H + 0.12, 0.09, H - 1.22); }
+      line(-0.05, -1.0, -0.05, -0.45, bodyD, 0.035); line(-1.25, -1.0, -1.25, -0.45, bodyD, 0.035); // garis pintu
+      c.fillStyle = night ? '#555' : '#c9ced2'; c.fillRect(-0.95, -0.86, 0.22, 0.05); c.fillRect(0.2, -0.86, 0.22, 0.05); // gagang pintu
+      c.fillStyle = tone('#1c1e22'); c.fillRect(0.55, -1.08, 0.18, 0.1); // spion
+      arch(-h + 0.95); arch(h - 0.9); wheel(-h + 0.95); wheel(h - 0.9);
+      head(h, -0.78); tail(-h, -0.82); lights.push([h, -0.78, 'h'], [-h, -0.82, 't']);
+      if (k === 'suv') { c.fillStyle = tone('#2a2c30'); c.fillRect(-h + 0.4, -H - 0.06, 2.4, 0.06); } // rel atap
+    } else if (k === 'pickup') {
+      const h = L / 2;
+      P([[-h, -0.42], [-h, -1.05], [-0.1, -1.05], [-0.1, -1.72], [0.95, -1.72], [1.55, -1.12], [h - 0.1, -1.0], [h, -0.85], [h, -0.42]]); c.fillStyle = body; c.fill();
+      c.fillStyle = bodyD; c.fillRect(-h, -0.66, L, 0.24);
+      win([[0.0, -1.1], [0.05, -1.62], [0.9, -1.62], [1.42, -1.1]]);
+      c.fillStyle = tone('#8a6a44'); c.fillRect(-h + 0.25, -1.35, 1.0, 0.3); c.fillStyle = tone('#6a7a3a'); c.fillRect(-h + 1.35, -1.28, 0.9, 0.23); // muatan di bak
+      c.fillStyle = bodyD; c.fillRect(-h, -1.08, h - 0.1, 0.06);
+      arch(-h + 1.0); arch(h - 0.95); wheel(-h + 1.0, 0.36); wheel(h - 0.95, 0.36);
+      head(h, -0.82); tail(-h, -0.88); lights.push([h, -0.82, 'h'], [-h, -0.88, 't']);
+    } else if (k === 'bus') {
+      const h = L / 2, H = 3.25;
+      c.fillStyle = body; c.beginPath(); c.moveTo(-h, -0.45); c.lineTo(-h, -H + 0.2); c.quadraticCurveTo(-h, -H, -h + 0.25, -H); c.lineTo(h - 0.5, -H); c.quadraticCurveTo(h, -H, h, -H + 0.55); c.lineTo(h, -0.45); c.closePath(); c.fill();
+      c.fillStyle = bodyL; c.fillRect(-h + 0.3, -H, L - 0.8, 0.12); // atap terang
+      c.fillStyle = tone(v.col2 || '#f2c230'); c.fillRect(-h, -1.25, L, 0.28); c.fillStyle = tone(v.col3 || '#c0392b'); c.fillRect(-h, -0.97, L, 0.12); // garis livery
+      // jendela penumpang berderet & kaca depan
+      const wy0 = -H + 0.42, wy1 = -1.55;
+      for (let i = 0; i < 6; i++) { const a = -h + 0.35 + i * 1.62, b = a + 1.48; c.fillStyle = night ? 'rgba(255,214,150,0.85)' : glass; c.fillRect(a, wy0, b - a, wy1 - wy0); if (!night) { c.fillStyle = glassHi; c.fillRect(a, wy0, 0.3, wy1 - wy0); } }
+      win([[h - 1.75, wy0], [h - 0.35, wy0], [h - 0.05, -H + 0.9], [h - 0.05, wy1], [h - 1.75, wy1]]);
+      c.fillStyle = night ? 'rgba(255,214,150,0.6)' : tone('#1a2430'); c.fillRect(h - 2.65, wy0 + 0.1, 0.8, -wy0 - 0.55); // pintu depan
+      c.fillStyle = tone('#2a2c30'); c.fillRect(h - 1.0, -H - 0.12, 0.9, 0.12); // kotak AC atap
+      c.fillStyle = bodyD; c.fillRect(-h, -0.7, L, 0.25);
+      if (v.label) { c.save(); c.scale(dir, 1); c.fillStyle = night ? 'rgba(255,255,255,0.5)' : tone('#ffffff'); c.font = '800 0.42px "Big Shoulders Display", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(v.label, 0, -1.11); c.restore(); }
+      arch(-h + 2.4, 0.5); arch(h - 2.3, 0.5); wheel(-h + 2.4, 0.5); wheel(h - 2.3, 0.5);
+      head(h, -0.85, 0.3, 0.2); tail(-h, -1.0, 0.14, 0.45); lights.push([h, -0.85, 'h'], [-h, -1.0, 't']);
+      if (night) { c.fillStyle = '#ffb030'; c.fillRect(h - 0.6, -H + 0.08, 0.5, 0.12); } // papan trayek menyala
+    } else if (k === 'box') {
+      const h = L / 2, cabL = 2.0, cabH = 2.75, boxH = 3.35, bx1 = h - cabL - 0.15;
+      // bak boks
+      c.fillStyle = tone(v.col2 || '#eef0f2'); c.fillRect(-h, -boxH, bx1 + h, boxH - 0.95);
+      c.fillStyle = tone(v.col2 || '#eef0f2', 0.12); for (let q = -h + 0.6; q < bx1; q += 0.6) c.fillRect(q, -boxH + 0.1, 0.04, boxH - 1.15); // rusuk panel
+      c.fillStyle = tone(v.col); c.fillRect(-h, -boxH + 0.9, bx1 + h, 0.5); // pita warna merek
+      if (v.label) { c.save(); c.scale(dir, 1); c.fillStyle = night ? 'rgba(255,255,255,0.55)' : '#ffffff'; c.font = '900 0.42px "Big Shoulders Display", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(v.label, dir * (-h + bx1) / 2, -boxH + 1.15); c.restore(); }
+      c.fillStyle = tone('#2a2c30'); c.fillRect(-h, -0.95, L - 0.1, 0.32); // sasis
+      // kabin
+      P([[bx1 + 0.1, -0.6], [bx1 + 0.1, -cabH], [h - 0.55, -cabH], [h - 0.05, -1.7], [h, -0.6]]); c.fillStyle = body; c.fill();
+      win([[bx1 + 0.75, -1.75], [bx1 + 0.75, -cabH + 0.2], [h - 0.6, -cabH + 0.2], [h - 0.2, -1.75]]);
+      c.fillStyle = bodyD; c.fillRect(bx1 + 0.1, -0.95, cabL + 0.05, 0.3); line(bx1 + 0.7, -cabH + 0.15, bx1 + 0.7, -0.7, bodyD, 0.04);
+      c.fillStyle = tone('#1c1e22'); c.fillRect(h - 0.35, -2.2, 0.12, 0.45); // spion besar
+      for (const wx of [-h + 1.3, -h + 2.4, h - 1.1]) { arch(wx, 0.48); wheel(wx, 0.48); }
+      head(h, -1.0, 0.25, 0.18); tail(-h, -1.05, 0.14, 0.28); lights.push([h, -1.0, 'h'], [-h, -1.05, 't']);
+      c.fillStyle = '#f2a030'; c.fillRect(-h + 0.1, -0.7, 0.18, 0.08); // lampu samping
+    } else if (k === 'cont' || k === 'tank') {
+      const h = L / 2, cabL = 2.5, cabH = 3.2, tx0 = h - cabL, trailerTop = k === 'cont' ? -4.0 : -3.4;
+      c.fillStyle = tone('#25272c'); c.fillRect(-h + 0.2, -1.35, tx0 + h - 0.1, 0.3); // rangka trailer
+      if (k === 'cont') { // peti kemas 40 kaki bergaris rusuk
+        const cx0 = -h + 0.1, cx1 = tx0 - 0.35; c.fillStyle = tone(v.col2 || '#8a2a2a'); c.fillRect(cx0, trailerTop, cx1 - cx0, -1.35 - trailerTop);
+        c.fillStyle = tone(v.col2 || '#8a2a2a', 0.22); for (let q = cx0 + 0.3; q < cx1 - 0.1; q += 0.32) c.fillRect(q, trailerTop + 0.08, 0.08, -1.5 - trailerTop);
+        c.fillStyle = tone(v.col2 || '#8a2a2a', 0.35); c.fillRect(cx0, trailerTop, cx1 - cx0, 0.1); c.fillRect(cx0, -1.45, cx1 - cx0, 0.1); c.fillRect(cx0, trailerTop, 0.12, -1.35 - trailerTop); c.fillRect(cx1 - 0.12, trailerTop, 0.12, -1.35 - trailerTop);
+        if (v.label) { c.save(); c.scale(dir, 1); c.fillStyle = night ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.88)'; c.font = '900 0.7px "Big Shoulders Display", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(v.label, dir * (cx0 + cx1) / 2, (trailerTop - 1.35) / 2); c.restore(); }
+      } else { // tangki BBM silinder berkilap
+        const ax = -h + 0.3, bx = tx0 - 0.4, ty = -2.4, r = 0.95;
+        const g = c.createLinearGradient(0, ty - r, 0, ty + r); g.addColorStop(0, night ? '#4a5060' : '#f4f6f8'); g.addColorStop(0.35, night ? '#6a7080' : '#d6dce2'); g.addColorStop(1, night ? '#22262e' : '#8a949e');
+        c.fillStyle = g; c.beginPath(); c.moveTo(ax + r * 0.5, ty - r); c.lineTo(bx - r * 0.5, ty - r); c.quadraticCurveTo(bx, ty - r, bx, ty); c.quadraticCurveTo(bx, ty + r, bx - r * 0.5, ty + r); c.lineTo(ax + r * 0.5, ty + r); c.quadraticCurveTo(ax, ty + r, ax, ty); c.quadraticCurveTo(ax, ty - r, ax + r * 0.5, ty - r); c.fill();
+        c.fillStyle = tone(v.col2 || '#c0392b'); c.fillRect(ax + 0.3, ty - 0.12, bx - ax - 0.6, 0.3); c.fillStyle = tone('#f2c230'); c.fillRect(ax + 0.3, ty + 0.18, bx - ax - 0.6, 0.08);
+        c.fillStyle = tone('#5a6068'); c.fillRect(ax + 1.2, ty - r - 0.18, bx - ax - 2.4, 0.18); for (let q = ax + 1.5; q < bx - 1.2; q += 2.2) c.fillRect(q, ty - r - 0.35, 0.5, 0.2); // lorong atas & tutup lubang isi
+        if (v.label) { c.save(); c.scale(dir, 1); c.fillStyle = night ? 'rgba(255,255,255,0.5)' : '#ffffff'; c.font = '900 0.3px "Big Shoulders Display", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(v.label, dir * (ax + bx) / 2, ty + 0.04); c.restore(); }
+      }
+      // traktor (kepala truk)
+      P([[tx0 - 0.2, -0.65], [tx0 - 0.2, -cabH + 0.2], [tx0, -cabH], [h - 0.35, -cabH], [h, -cabH + 0.55], [h, -0.65]]); c.fillStyle = body; c.fill();
+      c.fillStyle = bodyL; c.fillRect(tx0, -cabH, cabL - 0.4, 0.1);
+      P([[tx0 + 0.15, -cabH - 0.05], [tx0 + 0.35, -cabH - 0.55], [h - 0.6, -cabH - 0.55], [h - 0.4, -cabH - 0.05]]); c.fillStyle = bodyD; c.fill(); // spoiler atap
+      win([[tx0 + 1.05, -1.95], [tx0 + 1.05, -cabH + 0.25], [h - 0.35, -cabH + 0.25], [h - 0.12, -cabH + 0.7], [h - 0.12, -1.95]]);
+      line(tx0 + 0.95, -cabH + 0.2, tx0 + 0.95, -0.9, bodyD, 0.05); c.fillStyle = bodyD; c.fillRect(tx0 - 0.2, -1.0, cabL + 0.2, 0.35);
+      c.fillStyle = tone('#9aa1a8'); c.fillRect(tx0 + 0.3, -1.05, 0.55, 0.38); // tangki solar
+      c.fillStyle = tone('#3a3d44'); c.fillRect(tx0 - 0.05, -cabH - 0.4, 0.12, cabH - 1.0); // cerobong knalpot tegak
+      c.fillStyle = tone('#1c1e22'); c.fillRect(h - 0.2, -2.5, 0.12, 0.5);
+      for (const wx of [-h + 1.0, -h + 2.1, -h + 3.2]) { arch(wx, 0.48); wheel(wx, 0.48); } // roda trailer tiga gandar
+      for (const wx of [tx0 - 0.1, tx0 + 0.95, h - 0.75]) { arch(wx, 0.5); wheel(wx, 0.5); }
+      head(h, -1.05, 0.25, 0.2); tail(-h + 0.1, -1.3, 0.14, 0.3); lights.push([h, -1.05, 'h'], [-h + 0.1, -1.3, 't']);
+      c.fillStyle = '#f2a030'; for (let q = -h + 1.5; q < tx0 - 0.6; q += 3) c.fillRect(q, -1.32, 0.16, 0.08); // lampu samping trailer
+    }
+    // pendar lampu malam / senja: sorot depan memanjang ke arah laju, lampu belakang merah
+    if (night || dusk) { c.globalCompositeOperation = 'lighter';
+      for (const [lx, ly, t] of lights) { if (t === 'h') { const g = c.createLinearGradient(lx, 0, lx + 7, 0); g.addColorStop(0, `rgba(255,240,200,${night ? 0.45 : 0.18})`); g.addColorStop(1, 'rgba(255,240,200,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(lx, ly - 0.12); c.lineTo(lx + 7, ly - 0.9); c.lineTo(lx + 7, ly + 0.55); c.lineTo(lx, ly + 0.12); c.fill(); }
+        const rg = c.createRadialGradient(lx, ly, 0, lx, ly, t === 'h' ? 0.9 : 0.7); rg.addColorStop(0, t === 'h' ? `rgba(255,244,210,${night ? 0.9 : 0.5})` : `rgba(255,60,40,${night ? 0.75 : 0.35})`); rg.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = rg; c.beginPath(); c.arc(lx, ly, t === 'h' ? 0.9 : 0.7, 0, 7); c.fill(); }
+      c.globalCompositeOperation = 'source-over'; }
+    c.restore();
+  }
+  // lalu lintas tol layang: dua lajur arah berlawanan, jenis & warna tetap per kendaraan (tidak berkedip), jarak antar-kendaraan cukup untuk truk panjang
+  const HWY_FLEET = [
+    { kind: 'cont', col: '#e8e8ea', col2: '#8a2a2a', label: 'NUSA CARGO' }, { kind: 'sedan', col: '#c9ccd0' }, { kind: 'suv', col: '#1f2a3a' }, { kind: 'bus', col: '#f4f4f2', col2: '#2e6db0', col3: '#f2c230', label: 'TRANS KENCANA' },
+    { kind: 'mpv', col: '#eceff1' }, { kind: 'box', col: '#2e8a4a', col2: '#f2f4f2', label: 'SEGAR SAYUR' }, { kind: 'sedan', col: '#b3261e' }, { kind: 'tank', col: '#e9e9e6', col2: '#c0392b', label: 'PERTANUSA' },
+    { kind: 'pickup', col: '#4a4e56' }, { kind: 'suv', col: '#f2f2ee' }, { kind: 'cont', col: '#2e6db0', col2: '#1f6a4a', label: 'SAMUDRA LINE' }, { kind: 'sedan', col: '#2a2c30' },
+  ];
+  // dek tol layang: pelat beton bertepi, lajur jauh & dekat berlawanan arah, tiang lampu di median, pagar pengaman baja di sisi dekat
+  // yAt(x) = permukaan jalan di layar x (ikut landai di ujung); off = geseran paralaks lapis; o = { night, dusk, haze }
+  function hwyDeck(c, xa, xb, yAt, ppm, s, off, t, o) {
+    if (xb <= xa) return; const night = !!o.night, dusk = !!o.dusk, span = W + 900, step = 10;
+    const tone = (col) => (night ? mix(col, '#0c1020', 0.55) : dusk ? mix(col, '#5a3a52', 0.2) : col);
+    // pelat dek: permukaan aspal tipis, sisi beton bertepi gelap
+    c.fillStyle = tone('#8f8a92'); c.beginPath(); c.moveTo(xa, yAt(xa)); for (let x = xa; x <= xb; x += step) c.lineTo(x, yAt(x)); c.lineTo(xb, yAt(xb)); c.lineTo(xb, yAt(xb) + 0.8 * ppm); for (let x = xb; x >= xa; x -= step) c.lineTo(x, yAt(x) + 0.8 * ppm); c.closePath(); c.fill();
+    c.fillStyle = tone('#5f5a64'); c.beginPath(); c.moveTo(xa, yAt(xa) + 0.62 * ppm); for (let x = xa; x <= xb; x += step) c.lineTo(x, yAt(x) + 0.62 * ppm); for (let x = xb; x >= xa; x -= step) c.lineTo(x, yAt(x) + 0.8 * ppm); c.closePath(); c.fill(); // bayangan bawah tepi dek
+    c.fillStyle = tone('#b4afb6'); c.beginPath(); c.moveTo(xa, yAt(xa)); for (let x = xa; x <= xb; x += step) c.lineTo(x, yAt(x)); for (let x = xb; x >= xa; x -= step) c.lineTo(x, yAt(x) + Math.max(1, 0.1 * ppm)); c.closePath(); c.fill(); // bibir atas terkena cahaya
+    o = { ...o, haze: 0 }; const lane = (dirL) => HWY_FLEET.map((v, i) => [v, i]).filter(([, i]) => (i % 2 ? -1 : 1) === dirL);
+    const drawLane = (dirL, lift, sc) => { const L = lane(dirL), gap = span / L.length, sp = (dirL > 0 ? 26 : 22) * s * 0.55;
+      L.forEach(([v, i], j) => { const len = HWY_KINDS[v.kind].L * s * sc, x = ((j * gap + hash(i * 3.1) * gap * 0.35 + dirL * t * sp - off) % span + span) % span - 450;
+        if (x - len / 2 < xa || x + len / 2 > xb) return; hwyVehicle(c, x, yAt(x) - lift, s * sc, { ...v, dir: dirL }, o); }); };
+    drawLane(-1, 0.5 * ppm, 0.92); // lajur jauh (arah kiri) lebih tinggi, kecil & sedikit berkabut
+    if (!night) { c.fillStyle = dusk ? 'rgba(120,90,120,0.18)' : 'rgba(200,215,230,0.22)'; c.beginPath(); c.moveTo(xa, yAt(xa) - 0.3 * ppm); for (let x = xa; x <= xb; x += step) c.lineTo(x, yAt(x) - 0.3 * ppm); for (let x = xb; x >= xa; x -= step) c.lineTo(x, yAt(x) - 5 * ppm); c.closePath(); c.fill(); } // kabut tipis memisahkan lajur jauh dari lajur dekat
+    // tiang lampu jalan di median: lengan ganda, kepala lampu berpendar saat senja/malam
+    { const pc = 30 * ppm, h = 7.5 * s; for (let x = -(off % pc) + pc * 0.5; x < W + pc; x += pc) { if (x < xa + 0.5 * ppm || x > xb - 0.5 * ppm) continue; const y = yAt(x) - 0.14 * ppm;
+      c.fillStyle = tone('#6a6e76'); c.fillRect(x - 0.06 * s, y - h, Math.max(1, 0.12 * s), h); c.fillRect(x - 1.2 * s, y - h, 2.4 * s, Math.max(1, 0.1 * s));
+      c.fillStyle = night || dusk ? '#fff2c8' : tone('#d8dce0'); c.fillRect(x - 1.35 * s, y - h, 0.5 * s, Math.max(1, 0.14 * s)); c.fillRect(x + 0.85 * s, y - h, 0.5 * s, Math.max(1, 0.14 * s));
+      if (night || dusk) { c.save(); c.globalCompositeOperation = 'lighter'; for (const lx of [x - 1.1 * s, x + 1.1 * s]) { const g = c.createRadialGradient(lx, y - h, 0, lx, y - h, 2.2 * s); g.addColorStop(0, `rgba(255,220,150,${night ? 0.55 : 0.25})`); g.addColorStop(1, 'rgba(255,220,150,0)'); c.fillStyle = g; c.fillRect(lx - 2.2 * s, y - h - 2.2 * s, 4.4 * s, 4.4 * s); } c.restore(); } } }
+    drawLane(1, 0, 1); // lajur dekat (arah kanan)
+    // pagar pengaman baja (W-beam) bertiang di sisi dekat: tembus pandang, roda tetap terlihat
+    { const y1 = 0.55 * s, y2 = 0.85 * s; c.fillStyle = tone('#c4c8cc'); c.beginPath(); c.moveTo(xa, yAt(xa) - y2); for (let x = xa; x <= xb; x += step) c.lineTo(x, yAt(x) - y2); for (let x = xb; x >= xa; x -= step) c.lineTo(x, yAt(x) - y1); c.closePath(); c.fill();
+      c.fillStyle = tone('#8a8e94'); for (let x = -(off % (2 * ppm)); x < W; x += 2 * ppm) { if (x < xa || x > xb) continue; c.fillRect(x, yAt(x) - y2, Math.max(1, 0.12 * s), y2); } }
+  }
   function drawTower(c, x, yb, bw, bh, o) {
     const r = hash(o.seed * 3.7), r2 = hash(o.seed * 5.1 + 2), kind = Math.floor(r * 5); // 0 kotak kaca, 1 bertingkat (setback), 2 puncak miring, 3 menara bermahkota, 4 hunian berbalkon
     const night = o.night, hz = o.haze || 0, sd = o.sunR ? 1 : -1, dep = bw * 0.22; // sisi samping (kedalaman 3D)
@@ -17572,12 +17721,8 @@ c.restore();
         // tol layang hanya di dalam kota; di kedua ujungnya turun landai ke tanah (bukan memudar)
         const off = pcOf(V) * 0.5, yT = yH + 0.6 * ppm, pc = 30 * ppm, hx0 = sceneX(V, sc, 0.5, sc.from - 60), hx1 = sceneX(V, sc, 0.5, sc.to + 60), rp = 140 * ppm * 0.5;
         const lift = (x) => clamp(Math.min(x - hx0, hx1 - x) / rp, 0, 1), dy = (x) => (1 - lift(x)) * 2.1 * ppm;
-        { const xa = Math.max(-10, hx0), xb = Math.min(W + 10, hx1);
-          if (xb > xa) { c.fillStyle = night ? '#3a3648' : '#8f8a92'; c.beginPath(); c.moveTo(xa, yT - 2.6 * ppm + dy(xa));
-            for (let x = xa; x <= xb; x += 12) c.lineTo(x, yT - 2.6 * ppm + dy(x)); c.lineTo(xb, yT - 1.8 * ppm + dy(xb)); for (let x = xb; x >= xa; x -= 12) c.lineTo(x, yT - 1.8 * ppm + dy(x)); c.closePath(); c.fill(); } }
         c.fillStyle = night ? '#2a2636' : '#6f6a74'; for (let x = -(off % pc); x < W; x += pc) { const l = lift(x); if (l > 0.15) c.fillRect(x, yT - 1.8 * ppm + dy(x), 0.8 * ppm, 2.4 * ppm - dy(x)); }
-        const tt = performance.now() / 1000;
-        for (let q = 0; q < 9; q++) { const x = ((q * 211 + tt * (q % 2 ? 90 : -70) - off) % (W + 200) + W + 200) % (W + 200) - 100; c.fillStyle = night ? (q % 2 ? '#ff6a5a' : '#fff4c8') : ['#c0392b', '#eef2f4', '#2e6db0', '#f2c230'][q % 4]; if (x > hx0 && x < hx1) c.fillRect(x, yT - 3.1 * ppm + dy(x), (q % 3 ? 2.4 : 4.5) * ppm, 0.6 * ppm); }
+        hwyDeck(c, Math.max(-10, hx0), Math.min(W + 10, hx1), (x) => yT - 2.6 * ppm + dy(x), ppm, 0.55 * ppm, off, performance.now() / 1000, { night, dusk: !!(MIS.dusk || MIS.golden) }); // dek, lalu lintas detail (mobil, bus, truk), tiang lampu & pagar pengaman
       } else if (sc.kind === 'coast' || sc.kind === 'salt') {
         // laut Pantura di cakrawala: kilau senja, perahu nelayan, mercusuar, kincir angin
         const yS = yH - 0.6 * ppm, yB = yH + 2.2 * ppm;
