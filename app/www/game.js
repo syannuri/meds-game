@@ -9827,15 +9827,7 @@
     if (!ROUTE.rival) return; const { c, ppm, gy, X, wx0, wx1 } = V, night = V.night, tt = performance.now() / 1000, T = ROUTE.tunnel;
     const span = 900, lane = (y, list) => list.forEach((q) => {
       let m = q.o + q.v * tt; m = wx0 - 40 + (((m - wx0) % span) + span) % span; if (m > wx1 + 20) return; const px = X(m), base = gy + y * ppm;
-      if (q.k === 'car') { const L = 4.4 * ppm, h = 1.45 * ppm, dir = Math.sign(q.v), fx = dir > 0 ? px : px - L, bx2 = dir > 0 ? px - L : px;
-        c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse((fx + bx2) / 2, base + 0.05 * ppm, L / 2, 0.25 * ppm, 0, 0, 7); c.fill();
-        c.fillStyle = q.col; c.beginPath(); c.moveTo(bx2, base - 0.3 * ppm); c.lineTo(bx2, base - h * 0.62); c.lineTo(bx2 + (fx - bx2) * 0.22, base - h * 0.66); c.lineTo(bx2 + (fx - bx2) * 0.34, base - h); c.lineTo(bx2 + (fx - bx2) * 0.72, base - h); c.lineTo(bx2 + (fx - bx2) * 0.86, base - h * 0.62); c.lineTo(fx, base - h * 0.55); c.lineTo(fx, base - 0.3 * ppm); c.closePath(); c.fill();
-        c.fillStyle = night ? 'rgba(255,214,150,0.35)' : 'rgba(30,45,60,0.8)'; c.beginPath(); c.moveTo(bx2 + (fx - bx2) * 0.37, base - h * 0.93); c.lineTo(bx2 + (fx - bx2) * 0.7, base - h * 0.93); c.lineTo(bx2 + (fx - bx2) * 0.82, base - h * 0.64); c.lineTo(bx2 + (fx - bx2) * 0.28, base - h * 0.64); c.closePath(); c.fill();
-        c.fillStyle = '#121316'; [0.2, 0.8].forEach((t) => { c.beginPath(); c.arc(bx2 + (fx - bx2) * t, base - 0.3 * ppm, 0.33 * ppm, 0, 7); c.fill(); });
-        c.fillStyle = '#ff3b2f'; c.fillRect(bx2 - (dir > 0 ? 0.08 : -0.02) * ppm, base - h * 0.6, 0.12 * ppm, 0.22 * ppm);
-        c.fillStyle = '#fff4cf'; c.fillRect(fx - (dir > 0 ? 0.05 : 0.07) * ppm, base - h * 0.5, 0.12 * ppm, 0.18 * ppm);
-        if (night) { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createLinearGradient(fx, 0, fx + dir * 9 * ppm, 0); g.addColorStop(0, 'rgba(255,240,200,0.3)'); g.addColorStop(1, 'rgba(255,240,200,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(fx, base - h * 0.45); c.lineTo(fx + dir * 9 * ppm, base - h * 0.9); c.lineTo(fx + dir * 9 * ppm, base + 0.4 * ppm); c.closePath(); c.fill();
-          const rg = c.createRadialGradient(bx2, base - h * 0.5, 0, bx2, base - h * 0.5, 1.4 * ppm); rg.addColorStop(0, 'rgba(255,40,30,0.45)'); rg.addColorStop(1, 'rgba(255,40,30,0)'); c.fillStyle = rg; c.fillRect(bx2 - 1.4 * ppm, base - h * 0.5 - 1.4 * ppm, 2.8 * ppm, 2.8 * ppm); c.restore(); }
+      if (q.k !== 'moto') { const dir = Math.sign(q.v), L = HWY_KINDS[q.k].L * ppm; hwyVehicle(c, px - dir * L / 2, base, ppm, { ...q, kind: q.k, dir }, { night, dusk: !!MIS.dusk }); // mobil, minibus pemudik berbagasi atap, bus & truk: model detail yang sama dengan tol layang
       } else { // sepeda motor + pengendara berhelm (kadang berboncengan membawa bendera/obor takbir)
         const dir = Math.sign(q.v), w0 = px - dir * 1.5 * ppm, w1 = px, wr = 0.32 * ppm;
         c.strokeStyle = '#141518'; c.lineWidth = Math.max(1, 0.12 * ppm); [w0, w1].forEach((wx) => { c.beginPath(); c.arc(wx, base - wr, wr, 0, 7); c.stroke(); });
@@ -9849,7 +9841,7 @@
         c.fillStyle = '#ff3b2f'; c.fillRect(w0 - dir * 0.15 * ppm, base - 0.9 * ppm, 0.1 * ppm, 0.12 * ppm);
       }
     });
-    lane(5.55, [{ k: 'car', o: 120, v: -11, col: '#9aa3ad' }, { k: 'car', o: 470, v: -12.5, col: '#7a2a2a' }, { k: 'moto', o: 300, v: -8, col: '#2f5c8a', helm: '#d8d8d8' }, { k: 'car', o: 720, v: -10, col: '#e2e0d8' }]);
+    lane(5.55, [{ k: 'mpv', o: 120, v: -11, col: '#9aa3ad', roof: true, roofCol: '#2e6db0' }, { k: 'sedan', o: 330, v: -11, col: '#7a2a2a' }, { k: 'moto', o: 260, v: -8, col: '#2f5c8a', helm: '#d8d8d8' }, { k: 'bus', o: 520, v: -11, col: '#f4f4f2', col2: '#2e8a4a', col3: '#f2c230', label: 'MUDIK BERSAMA' }, { k: 'suv', o: 700, v: -11, col: '#e2e0d8', roof: true, roofCol: '#b8322a' }, { k: 'box', o: 820, v: -11, col: '#2e6db0', col2: '#f2f4f2', label: 'PAKET LEBARAN' }]);
     lane(7.45, [{ k: 'moto', o: 60, v: 7, col: '#b8322a', helm: '#f2c230', pil: true }, { k: 'moto', o: 330, v: 7.5, col: '#262a30', helm: '#3a7bd5', pil: true }, { k: 'moto', o: 610, v: 6.5, col: '#e6e2d6', helm: '#c33', pil: false }]);
     void T;
   }
@@ -10855,6 +10847,10 @@
       const x = ((base - off) % span + span) % span - 600, y = yR + lane * s;
       if (x < -40 || x > W + 40) continue;
       const d = v.dir, body = hz(v.col), dark = hz('#1c1e22'), glass = hz(night ? '#3a4060' : '#8aa4b8');
+      if (v.k !== 'moto' && v.k !== 'bike') { // mobil, angkot, pikap, truk & bus: model detail yang sama dengan tol layang (berkabut sesuai jarak)
+        const kind = v.k === 'car' ? (v.u < 0.5 ? 'sedan' : 'suv') : v.k === 'truck' ? 'box' : v.k, sv = s * 0.6;
+        hwyVehicle(c, x, y, sv, { kind, dir: d, col: kind === 'angkot' ? '#3c8d5a' : kind === 'bus' ? '#ece6d6' : v.col, col2: kind === 'box' ? '#e1a63b' : kind === 'bus' ? '#c0392b' : kind === 'angkot' ? '#f2c230' : undefined, col3: kind === 'bus' ? '#2e6db0' : undefined }, { night, dusk: !!MIS.dusk, haze: night ? 0.35 : 0.3, hazeCol: hazeC });
+        continue; }
       c.save(); c.translate(x, y); c.scale(d, 1);
       const wheel = (wx, r) => { c.fillStyle = dark; c.beginPath(); c.arc(wx * s, -r * s, r * s, 0, 7); c.fill(); };
       if (v.k === 'moto' || v.k === 'bike') {
@@ -17162,7 +17158,7 @@
   // ---------- kendaraan jalan tol layang: sedan, SUV, minibus, pikap, bus, truk boks, truk kontainer, truk tangki (tampak samping, detail) ----------
   // s = piksel per meter; (x, y) = titik tengah kendaraan di permukaan jalan; v = { kind, dir (+1 ke kanan), col, seed }; o = { night, dusk, haze }
   const HWY_KINDS = {
-    sedan: { L: 4.6 }, suv: { L: 4.7 }, mpv: { L: 4.8 }, pickup: { L: 5.2 }, bus: { L: 12 }, box: { L: 8.4 }, cont: { L: 16.5 }, tank: { L: 14 },
+    sedan: { L: 4.6 }, suv: { L: 4.7 }, mpv: { L: 4.8 }, angkot: { L: 4.3 }, pickup: { L: 5.2 }, bus: { L: 12 }, box: { L: 8.4 }, cont: { L: 16.5 }, tank: { L: 14 },
   };
   function hwyVehicle(c, x, y, s, v, o) {
     const night = !!o.night, dusk = !!o.dusk, k = v.kind, L = HWY_KINDS[k].L, dir = v.dir;
@@ -17180,7 +17176,7 @@
     // bayangan di bawah kendaraan
     c.fillStyle = 'rgba(0,0,0,0.28)'; c.beginPath(); c.ellipse(0, -0.02, L * 0.52, 0.12, 0, 0, 7); c.fill();
     const body = tone(v.col), bodyD = tone(v.col, 0.25), bodyL = night ? body : mix(body, '#ffffff', 0.28);
-    if (k === 'sedan' || k === 'suv' || k === 'mpv') {
+    if (k === 'sedan' || k === 'suv' || k === 'mpv' || k === 'angkot') {
       const H = k === 'sedan' ? 1.45 : k === 'suv' ? 1.78 : 1.85, h = L / 2;
       const shape = k === 'sedan'
         ? [[-h, -0.38], [-h, -0.84], [-h + 0.12, -0.95], [-h + 0.4, -1.0], [-1.35, -1.03], [-1.05, -1.25], [-0.7, -1.4], [-0.35, -H], [0.3, -H], [0.62, -1.4], [0.9, -1.22], [1.18, -1.04], [h - 0.35, -0.94], [h - 0.1, -0.86], [h, -0.7], [h, -0.38]] // sedan modern: atap melengkung fastback
@@ -17199,6 +17195,10 @@
       arch(-h + 0.95); arch(h - 0.9); wheel(-h + 0.95); wheel(h - 0.9);
       head(h, -0.78); tail(-h, -0.82); lights.push([h, -0.78, 'h'], [-h, -0.82, 't']);
       if (k === 'suv') { c.fillStyle = tone('#2a2c30'); c.fillRect(-h + 0.4, -H - 0.06, 2.4, 0.06); } // rel atap
+      if (k === 'angkot') { c.fillStyle = tone(v.col2 || '#f2c230'); c.fillRect(-h, -1.02, L, 0.14); c.fillStyle = tone('#1c1e22'); c.fillRect(-h + 0.15, -H - 0.12, 0.9, 0.12); } // angkot: garis trayek & papan nomor di atap
+      if (v.roof) { const top = -H; c.fillStyle = tone('#3a3d44'); c.fillRect(-h + 0.5, top - 0.08, L - 1.4, 0.08); for (const px of [-h + 0.6, h - 1.0]) c.fillRect(px, top - 0.2, 0.08, 0.2); // rak atap berisi bagasi mudik, ditutup terpal & diikat tali
+        c.fillStyle = tone('#8a6a44'); c.fillRect(-h + 0.6, top - 0.55, 1.1, 0.47); c.fillStyle = tone(v.roofCol || '#2e6db0'); c.beginPath(); c.moveTo(-h + 1.6, top - 0.08); c.quadraticCurveTo(-h + 1.7, top - 0.75, -h + 2.5, top - 0.72); c.quadraticCurveTo(h - 1.0, top - 0.7, h - 1.05, top - 0.08); c.closePath(); c.fill();
+        c.strokeStyle = tone('#e8d8a0'); c.lineWidth = 0.05; c.beginPath(); for (const px of [-h + 1.2, -h + 2.3, 0.2]) { c.moveTo(px, top - 0.08); c.lineTo(px + 0.15, top - 0.72); } c.stroke(); }
     } else if (k === 'pickup') {
       const h = L / 2;
       P([[-h, -0.42], [-h, -1.05], [-0.1, -1.05], [-0.1, -1.72], [0.95, -1.72], [1.55, -1.12], [h - 0.1, -1.0], [h, -0.85], [h, -0.42]]); c.fillStyle = body; c.fill();
