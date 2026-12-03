@@ -17,6 +17,8 @@
   // hujan lewat (cuaca dinamis): di misi siang yang cerah hujan bisa turun di tengah rute lalu reda. Kekuatan 0→1→0 sepanjang rute; rel mengering lebih lambat dari langit
   const SHW = () => (typeof ROUTE !== 'undefined' && ROUTE && ROUTE.shower) || null;
   const showerK = (x) => { const H = SHW(); return H ? smooth(H.from, H.full, x) * (1 - smooth(H.ease, H.to, x)) : 0; };
+  // tampilan hujan: peralihan lapis cerah-hujan dipersingkat (±260 m) karena selama peralihan seluruh adegan digambar dua kali; suara & rel licin tetap memakai showerK/showerWet yang bertahap
+  const showerVis = (x) => { const H = SHW(); if (!H) return 0; const r = Math.min(260, H.full - H.from), f = Math.min(260, H.to - H.ease); return smooth(H.from + 40, H.from + 40 + r, x) * (1 - smooth(H.to - 40 - f, H.to - 40, x)); };
   const showerWet = (x) => { const H = SHW(); return H ? smooth(H.from + 120, H.full, x) * (1 - smooth(H.to, H.dry, x)) : 0; };
   const wetNow = (x) => (CLR() ? wetK(x) : MIS.rain ? 1 : showerWet(x)), stormNow = (x) => (CLR() ? stormK(x) : MIS.sky === 'storm' ? 1 : 0); // tidak bergantung pada sakelar cuaca sementara saat render dua lapis
   const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -4910,6 +4912,7 @@
     ROUTE._bb = null; initGauge();
     rollEvents();
     planShower();
+    if (ROUTE.shower && cv) { if (!STORM_CV) STORM_CV = document.createElement('canvas'); if (STORM_CV.width !== cv.width || STORM_CV.height !== cv.height) { STORM_CV.width = cv.width; STORM_CV.height = cv.height; } } // siapkan kanvas lapis hujan di awal agar tidak tersendat saat hujan mulai
     S = newState();
     S.events = RAND_EV.map((e) => ({ ...e, warned: false }));
     textCache.clear();
@@ -9152,7 +9155,7 @@
   // memudar ke bawah supaya tidak ada garis potong di cakrawala. Mati pada mode hemat efek & mode kurangi gerak tidak berpengaruh (bukan gerak)
   let DOF_CV = null, BLOOM_T = null;
   function depthBlur(c, V) {
-    if (GFX.fx >= 1 || viewMode === 'cab' || V.st !== S && V.st !== idleState) return;
+    if (GFX.fx >= 1 || viewMode === 'cab' || V.st !== S && V.st !== idleState || c.canvas === STORM_CV) return; // lapis hujan saat peralihan: tanpa blur kedalaman (hemat, tak terlihat di balik tirai hujan)
     const cv2 = c.canvas, T = c.getTransform(), yb = Math.min(cv2.height, Math.round(T.d * (V.gy + 0.5 * V.ppm) + T.f)); if (yb < 20) return;
     const sw = Math.max(8, Math.round(cv2.width / 3)), sh = Math.max(4, Math.round(yb / 3));
     if (!DOF_CV) DOF_CV = document.createElement('canvas'); if (DOF_CV.width !== sw || DOF_CV.height !== sh) { DOF_CV.width = sw; DOF_CV.height = sh; }
@@ -9215,7 +9218,7 @@
   }
   // hujan lewat: lapis hujan (langit mendung, butir hujan, wiper, kilau basah) dicampur halus dengan lapis cerah sesuai kekuatan hujan
   function renderShower(dtReal, st0) {
-    const k = showerK(st0.x), eK = GFX.fx >= 2 ? 0.04 : 0.002, keep = [MIS.sky, MIS.rain, MIS.golden];
+    const k = showerVis(st0.x), eK = GFX.fx >= 2 ? 0.04 : 0.01, keep = [MIS.sky, MIS.rain, MIS.golden];
     if (k <= eK) { renderPass(dtReal, ctx); return; }
     const wet = () => { MIS.rain = true; MIS.sky = 'storm'; MIS.golden = false; }, back = () => { MIS.sky = keep[0]; MIS.rain = keep[1]; MIS.golden = keep[2]; };
     if (k >= 1 - eK) { wet(); try { renderPass(dtReal, ctx); } finally { back(); } return; }
