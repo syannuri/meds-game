@@ -5715,39 +5715,28 @@
         quad(W3(a, -dw, -0.04), W3(a, -dw + 0.18, -0.04), W3(b, -dw + 0.18, -0.04), W3(b, -dw, -0.04), 'rgba(255,255,255,0.18)');
         quad(W3(a, dR - 0.18, -0.04), W3(a, dR, -0.04), W3(b, dR, -0.04), W3(b, dR - 0.18, -0.04), 'rgba(255,255,255,0.18)');
       }
-      quad(W3(a, -2.3, 0), W3(a, 2.3, 0), W3(b, 2.3, 0), W3(b, -2.3, 0), col);
+      if (deck || inTun) quad(W3(a, -2.3, 0), W3(a, 2.3, 0), W3(b, 2.3, 0), W3(b, -2.3, 0), col);
     }
-    // tekstur batu balas yang bergerak mendekat
-    if (!inTun) {
-      const balN2 = night ? 0.72 : MIS.dayCycle ? 0.62 * twiOf(p) : 0, tones = [mix('#6f665d', '#7c736a', p), mix('#a39889', '#b2a798', p), mix('#827869', '#8e8478', p)].map((t) => mix(t, '#2a2830', balN2));
-      for (const [lat, zz, sz, tn] of CAB_BAL) {
-        const d = 1.5 + (((zz * 60 - x0) % 60) + 60) % 60;
-        if (d > FAR || onB(d)) continue;
-        const tc = tones[tn < 0.33 ? 0 : tn < 0.66 ? 1 : 2];
-        { const q = W3(d, lat * 2.2, 0.02); if (!q) continue;
-          const r = Math.max(0.6, sz * 0.06 * q.k);
-          c.fillStyle = tc; c.fillRect(q.x - r / 2, q.y - r / 2, r, r * 0.7); }
-      }
-    }
-    const slp = 0.65;
-    for (let wd = Math.floor((x0 + 60) / slp) * slp; wd > x0 + 1.4; wd -= slp) {
+    // balas kricak bertekstur (terpaku di dunia), bahu menurun di kiri-kanan; di jembatan/terowongan tetap lantai/balas datar
+    const BOPT = { base: mix(mix('#857d73', '#938b81', p), '#2a2830', balN), far: mix(mix('#867e74', '#958d83', p), '#2a2830', balN), dark: balN, near: GFX.fx > 1 ? 32 : 60 };
+    if (!inTun) balCab(c, W3, x0, steps, { ...BOPT, ok: (d) => !brAt(d) });
+    const ROPT = { camO: PO0 - SEAT, night, dark: night ? 0 : balN * 0.8, wet: MIS.rain && !inTun, range: GFX.fx > 1 ? 14 : 28 };
+    const slp = 0.65, SLPT = mix(mix('#8c877e', '#a7a297', p), '#2a2830', balN * 0.85), SLPF = mix(mix('#5f5a53', '#75706a', p), '#2a2830', balN * 0.85);
+    if (inTun) for (let wd = Math.floor((x0 + 60) / slp) * slp; wd > x0 + 1.4; wd -= slp) {
       const d = wd - x0;
-      const odd = Math.floor(wd / slp) % 7 === 0;
-      quad(W3(d - 0.12, -1.2, 0.05), W3(d - 0.12, 1.2, 0.05), W3(d + 0.12, 1.2, 0.05), W3(d + 0.12, -1.2, 0.05), inTun ? '#3a3631' : odd ? mix('#7d776e', '#9a948a', p) : mix('#6f6a63', '#8b857b', p));
+      quad(W3(d - 0.12, -1.2, 0.05), W3(d - 0.12, 1.2, 0.05), W3(d + 0.12, 1.2, 0.05), W3(d + 0.12, -1.2, 0.05), '#3a3631');
     }
+    else balCabSleepers(c, W3, x0, { top: SLPT, front: SLPF, skipCrib: (d) => !!brAt(d), crib: GFX.fx < 2 });
     // rel: badan gelap, kepala baja mengilap, penambat di bantalan dekat, kilau matahari di sepanjang kepala rel
     { const wet = MIS.rain && !inTun, sunX = SUN ? SUN.x : W * 0.8;
-      for (let wd = Math.floor((x0 + 40) / slp) * slp; wd > x0 + 1.4; wd -= slp) { const d = wd - x0; // penambat (klip kuning) & pelat
-        if (d > 28) continue;
-        for (const o of [-0.53, 0.53]) for (const side of [-1, 1]) { const q = W3(d, o + side * 0.075, 0.07); if (!q || q.k < 1.5) continue;
-          c.fillStyle = inTun ? 'rgba(60,56,50,0.7)' : 'rgba(70,74,78,0.55)'; c.fillRect(q.x - 0.05 * q.k, q.y - 0.015 * q.k, 0.1 * q.k, 0.04 * q.k); // pelat landas
-          c.fillStyle = inTun ? '#6a5a32' : '#c9a040'; c.fillRect(q.x - 0.025 * q.k, q.y - 0.045 * q.k, 0.05 * q.k, 0.035 * q.k); } } // klip penambat
+      // rel berprofil (kaki, badan cekung, kepala tergosok), bantalan karet, tumpuan bahu, klip "e", las termit & sambungan pelat
+      if (!inTun) relCab(c, W3, x0, steps, ROPT);
       [-0.53, 0.53].forEach((o) => {
         for (let i = 0; i < steps.length - 1; i++) {
-          const a = W3(steps[i], o - 0.035, 0.16), b = W3(steps[i + 1], o - 0.035, 0.16), a2 = W3(steps[i], o + 0.035, 0.16), b2 = W3(steps[i + 1], o + 0.035, 0.16);
-          const w0 = W3(steps[i], o - 0.04, 0.02), w1 = W3(steps[i + 1], o - 0.04, 0.02); // badan rel (sisi dalam gelap)
-          if (a && b && w0 && w1) quad(w0, w1, b, a, inTun ? '#2a2826' : '#3a3e42');
-          quad(a, b, b2, a2, inTun ? '#6d6a66' : '#a6aeb2');
+          if (inTun) { const a = W3(steps[i], o - 0.035, 0.16), b = W3(steps[i + 1], o - 0.035, 0.16), a2 = W3(steps[i], o + 0.035, 0.16), b2 = W3(steps[i + 1], o + 0.035, 0.16);
+            const w0 = W3(steps[i], o - 0.04, 0.02), w1 = W3(steps[i + 1], o - 0.04, 0.02); // badan rel (sisi dalam gelap)
+            if (a && b && w0 && w1) quad(w0, w1, b, a, '#2a2826');
+            quad(a, b, b2, a2, '#6d6a66'); }
           if (!inTun && steps[i] < 260) { const m0 = W3(steps[i], o, 0.17), m1 = W3(steps[i + 1], o, 0.17);
             if (m0 && m1) {
               // kilau makin kuat di dekat garis menuju matahari & di kejauhan (sudut pantul rendah); rel basah lebih berkilap
@@ -5778,15 +5767,11 @@
         // balas jalur 2 (menyatu dengan balas jalur 1 di daerah wesel), tekstur batu
         // jalur 1 (bantalan & rel) tidak ditimpa: hamparan jalur 2 dimulai di luar ujung bantalan jalur 1
         const L1 = 1.22, lo = (d) => Math.max(L1, oo(d) - 2.3);
-        for (let d = b0; d > a0; d -= 2) { const e = Math.max(a0, d - 2); quad(W3(e, lo(e), 0), W3(e, Math.max(L1, oo(e) + 2.3), 0), W3(d, Math.max(L1, oo(d) + 2.3), 0), W3(d, lo(d), 0), mix('#8d8275', '#a59a8c', p)); }
-        { const tn3 = [mix('#6f665d', '#7c736a', p), mix('#a39889', '#b2a798', p), mix('#827869', '#8e8478', p)]; for (const [lat, zz, sz, tn] of CAB_BAL) { const d = 1.5 + (((zz * 60 - x0) % 60) + 60) % 60; if (!okM(d) || oo(d) + lat * 2.2 < L1) continue; const q = W3(d, oo(d) + lat * 2.2, 0.02); if (!q) continue; const r = Math.max(0.6, sz * 0.06 * q.k); c.fillStyle = tn3[tn < 0.33 ? 0 : tn < 0.66 ? 1 : 2]; c.fillRect(q.x - r / 2, q.y - r / 2, r, r * 0.7); } }
+        balCab(c, W3, x0, steps, { ...BOPT, near: 40, off: oo, ok: okM, floor: L1 });
         // bantalan beton (di daerah wesel bantalan memanjang menyangga kedua jalur)
-        for (let wd = Math.floor((x0 + Math.min(b0, 140)) / slp) * slp; wd > x0 + a0; wd -= slp) { const d = wd - x0, o = oo(d), sh = o < 4.6, l0 = Math.max(L1 - 0.02, o - 1.2); if (o + 1.2 <= L1) continue; quad(W3(d - 0.12, (sh ? L1 - 0.02 : l0), 0.05), W3(d - 0.12, o + 1.2, 0.05), W3(d + 0.12, o + 1.2, 0.05), W3(d + 0.12, (sh ? L1 - 0.02 : l0), 0.05), mix('#6f6a63', '#8b857b', p)); }
+        for (let wd = Math.floor((x0 + Math.min(b0, 140)) / slp) * slp; wd > x0 + a0; wd -= slp) { const d = wd - x0, o = oo(d), sh = o < 4.6, l0 = Math.max(L1 - 0.02, o - 1.2); if (o + 1.2 <= L1) continue; quad(W3(d - 0.12, (sh ? L1 - 0.02 : l0), -0.04), W3(d - 0.12, o + 1.2, -0.04), W3(d - 0.12, o + 1.2, 0.05), W3(d - 0.12, (sh ? L1 - 0.02 : l0), 0.05), SLPF); quad(W3(d - 0.12, (sh ? L1 - 0.02 : l0), 0.05), W3(d - 0.12, o + 1.2, 0.05), W3(d + 0.12, o + 1.2, 0.05), W3(d + 0.12, (sh ? L1 - 0.02 : l0), 0.05), SLPT); }
         // rel bervolume (badan gelap + kepala terang) seperti jalur lain, kilau kepala rel; garis tipis minimum supaya tidak putus di kejauhan
-        [-0.53, 0.53].forEach((ro) => { let prev = null; for (let d = a0; d <= b0 + 0.01; d += d < 40 ? 1.5 : 3) { const dd = Math.min(d, b0), o = oo(dd) + ro;
-          if (prev !== null) { const [pa, po] = prev; quad(W3(pa, po - 0.04, 0.02), W3(dd, o - 0.04, 0.02), W3(dd, o - 0.035, 0.16), W3(pa, po - 0.035, 0.16), '#3a3e42'); quad(W3(pa, po - 0.035, 0.16), W3(dd, o - 0.035, 0.16), W3(dd, o + 0.035, 0.16), W3(pa, po + 0.035, 0.16), '#a6aeb2');
-            const m0 = W3(pa, po, 0.17), m1 = W3(dd, o, 0.17); if (m0 && m1) { c.strokeStyle = 'rgba(232,236,238,0.75)'; c.lineWidth = Math.max(0.8, 0.022 * m0.k); c.beginPath(); c.moveTo(m0.x, m0.y); c.lineTo(m1.x, m1.y); c.stroke(); } }
-          prev = [dd, o]; } });
+        relCab(c, W3, x0, steps, { ...ROPT, range: 22, off: oo, ok: okM });
       }
     }
 
@@ -5826,22 +5811,23 @@
       // balas & bantalan wesel tidak menimpa rel jalur 1 (dibatasi di luar ujung bantalan jalur 1)
       const L1c = 1.22;
       const trk = (O, ok, ph = 7, floor = -99) => {
-        if (ph & 1) { for (let i = steps.length - 2; i >= 0; i--) { const a = steps[i], b = steps[i + 1]; if (!ok((a + b) / 2)) continue;
-          const oa = O(x0 + a), ob = O(x0 + b), la = Math.max(floor, oa - 2.3), lb = Math.max(floor, ob - 2.3); if (oa + 2.3 <= floor && ob + 2.3 <= floor) continue; quad(W3(a, la, 0), W3(a, Math.max(la, oa + 2.3), 0), W3(b, Math.max(lb, ob + 2.3), 0), W3(b, lb, 0), balC((a + b) / 2)); } }
-        if (ph & 1 && !inTun) { const bn = night ? 0.72 : MIS.dayCycle ? 0.62 * twiOf(p) : 0, tn3 = [mix('#6f665d', '#7c736a', p), mix('#a39889', '#b2a798', p), mix('#827869', '#8e8478', p)].map((t) => mix(t, '#2a2830', bn));
-          for (const [lat, zz, sz, tn] of CAB_BAL) { const d = 1.5 + (((zz * 60 - x0) % 60) + 60) % 60; if (d > FAR || onB(d) || !ok(d)) continue; // tekstur batu balas sama dengan jalur 1
-            const lq = O(x0 + d) + lat * 2.2; if (lq < floor + 0.1) continue; const q = W3(d, lq, 0.02); if (!q) continue; const r = Math.max(0.6, sz * 0.06 * q.k); c.fillStyle = tn3[tn < 0.33 ? 0 : tn < 0.66 ? 1 : 2]; c.fillRect(q.x - r / 2, q.y - r / 2, r, r * 0.7); } }
-        if (ph & 2) for (let wd = Math.floor((x0 + 60) / slp) * slp; wd > x0 + 1.4; wd -= slp) { const d = wd - x0; if (!ok(d)) continue; const o = O(wd), l0 = Math.max(floor - 0.02, o - 1.2); if (o + 1.2 <= l0) continue;
-          quad(W3(d - 0.12, l0, 0.05), W3(d - 0.12, o + 1.2, 0.05), W3(d + 0.12, o + 1.2, 0.05), W3(d + 0.12, l0, 0.05), inTun ? '#3a3631' : mix('#6f6a63', '#8b857b', p)); }
+        // balas: lantai jembatan & terowongan tetap datar; selain itu kricak bertekstur dengan bahu menurun (dibatasi di luar ujung bantalan jalur 1)
+        if (ph & 1) { for (let i = steps.length - 2; i >= 0; i--) { const a = steps[i], b = steps[i + 1]; if (!ok((a + b) / 2) || !(inTun || onB((a + b) / 2))) continue;
+          const oa = O(x0 + a), ob = O(x0 + b), la = Math.max(floor, oa - 2.3), lb = Math.max(floor, ob - 2.3); if (oa + 2.3 <= floor && ob + 2.3 <= floor) continue; quad(W3(a, la, 0), W3(a, Math.max(la, oa + 2.3), 0), W3(b, Math.max(lb, ob + 2.3), 0), W3(b, lb, 0), balC((a + b) / 2)); }
+          if (!inTun) balCab(c, W3, x0, steps, { ...BOPT, near: GFX.fx > 0 ? 30 : 50, off: (d) => O(x0 + d), ok: (d) => ok(d) && !onB(d), floor }); }
+        if (ph & 2) { if (inTun) { for (let wd = Math.floor((x0 + 60) / slp) * slp; wd > x0 + 1.4; wd -= slp) { const d = wd - x0; if (!ok(d)) continue; const o = O(wd), l0 = Math.max(floor - 0.02, o - 1.2); if (o + 1.2 <= l0) continue;
+          quad(W3(d - 0.12, l0, 0.05), W3(d - 0.12, o + 1.2, 0.05), W3(d + 0.12, o + 1.2, 0.05), W3(d + 0.12, l0, 0.05), '#3a3631'); } }
+          else balCabSleepers(c, W3, x0, { top: SLPT, front: SLPF, off: (d) => O(x0 + d), ok, floor, skipCrib: onB, crib: GFX.fx < 1 }); }
+        if (ph & 4 && !inTun) relCab(c, W3, x0, steps, { ...ROPT, range: GFX.fx > 0 ? 12 : 22, off: (d) => O(x0 + d), ok });
         if (ph & 4) [-0.53, 0.53].forEach((ro) => { for (let i = 0; i < steps.length - 1; i++) { const a = steps[i], b = steps[i + 1]; if (!ok((a + b) / 2)) continue; const oa = O(x0 + a) + ro, ob = O(x0 + b) + ro;
-          quad(W3(a, oa - 0.04, 0.02), W3(b, ob - 0.04, 0.02), W3(b, ob - 0.035, 0.16), W3(a, oa - 0.035, 0.16), inTun ? '#2a2826' : '#3a3e42');
-          quad(W3(a, oa - 0.035, 0.16), W3(b, ob - 0.035, 0.16), W3(b, ob + 0.035, 0.16), W3(a, oa + 0.035, 0.16), inTun ? '#6d6a66' : '#a6aeb2');
+          if (inTun) { quad(W3(a, oa - 0.04, 0.02), W3(b, ob - 0.04, 0.02), W3(b, ob - 0.035, 0.16), W3(a, oa - 0.035, 0.16), '#2a2826');
+            quad(W3(a, oa - 0.035, 0.16), W3(b, ob - 0.035, 0.16), W3(b, ob + 0.035, 0.16), W3(a, oa + 0.035, 0.16), '#6d6a66'); }
           if (!inTun && a < 260) { const m0 = W3(a, oa, 0.17), m1 = W3(b, ob, 0.17); if (m0 && m1) { // kilau kepala rel menuju matahari, lebih kuat di kejauhan
             const toward = 1 - clamp(Math.abs(m0.x - sunXc) / W, 0, 1), far = clamp(a / 120, 0, 1), al = clamp((night ? 0.35 : 0.55 + (wetC ? 0.25 : 0)) + toward * 0.35 * SUNK + far * 0.25 * SUNK, 0, 1);
             c.strokeStyle = night ? `rgba(200,210,255,${al * 0.7})` : `rgba(255,${238 - Math.round(toward * 30)},${210 - Math.round(toward * 60)},${al})`;
             c.lineWidth = Math.max(0.7, 0.022 * m0.k); c.beginPath(); c.moveTo(m0.x, m0.y); c.lineTo(m1.x, m1.y); c.stroke(); } } } });
-        // pelat landas & klip penambat kuning di bantalan dekat
-        if (ph & 4) for (let wd = Math.floor((x0 + 28) / slp) * slp; wd > x0 + 1.4; wd -= slp) { const d = wd - x0; if (!ok(d)) continue; const o = O(wd);
+        // pelat landas & klip penambat kuning di bantalan dekat (terowongan; di luar terowongan sudah oleh relCab)
+        if (ph & 4 && inTun) for (let wd = Math.floor((x0 + 28) / slp) * slp; wd > x0 + 1.4; wd -= slp) { const d = wd - x0; if (!ok(d)) continue; const o = O(wd);
           for (const ro of [-0.53, 0.53]) for (const sd of [-1, 1]) { const q = W3(d, o + ro + sd * 0.075, 0.07); if (!q || q.k < 1.5) continue;
             c.fillStyle = inTun ? 'rgba(60,56,50,0.7)' : 'rgba(70,74,78,0.55)'; c.fillRect(q.x - 0.05 * q.k, q.y - 0.015 * q.k, 0.1 * q.k, 0.04 * q.k);
             c.fillStyle = inTun ? '#6a5a32' : '#c9a040'; c.fillRect(q.x - 0.025 * q.k, q.y - 0.045 * q.k, 0.05 * q.k, 0.035 * q.k); } }
@@ -6501,7 +6487,7 @@
     const islClip = () => { if (!ISL) return false; const L = ISL[ISL.length - 1]; c.save(); c.beginPath(); ISL.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.lineTo(L.x, -H); c.lineTo(W * 3, -H); c.lineTo(W * 3, H * 3); c.lineTo(ISL[0].x, H * 3); c.closePath(); c.clip(); return true; };
     if (YD || (ROUTE.meet && ROUTE.meet.liv) || (st.traffic && st.traffic.length)) { // emplasemen, kereta bersilang berlivery (Cakra NEO), atau KA barang/lokal di jalur 2
       const dawnK = yDawn(p), balY = balCol(null), slpY = mix('#6f6a63', '#8b857b', p), slpO = mix('#7d776e', '#9a948a', p);
-      const balT = [mix('#6f665d', '#7c736a', p), mix('#a39889', '#b2a798', p), mix('#827869', '#8e8478', p)];
+      const balT = [mix('#6f665d', '#7c736a', p), mix('#a39889', '#b2a798', p), mix('#827869', '#8e8478', p)], RPAL = relPalC(ROPT); void balT;
       // jalur depo memakai warna balas, bantalan & tekstur batu yang sama dengan jalur utama; tepi dalam balas berhenti di tepi balas induknya
       // (tidak menutup rel jalur utama di wesel), rel sambungan menyilang rel induk di jarum wesel
       const addZ = add;
@@ -6509,14 +6495,16 @@
         for (let k = steps.length - 2; k >= 0; k--) { const a = steps[k], b = steps[k + 1], oa = O(x0 + a), ob = O(x0 + b); if (oa === null || ob === null) continue;
           const pa = par(x0 + a), pb = par(x0 + b), sg = oa >= (pa || 0) ? 1 : -1;
           const ia = sg > 0 ? Math.max(oa - 2.3, (pa || 0) + 2.3) : Math.min(oa + 2.3, (pa || 0) - 2.3), ib = sg > 0 ? Math.max(ob - 2.3, (pb || 0) + 2.3) : Math.min(ob + 2.3, (pb || 0) - 2.3);
-          add(b + 0.02, () => { if ((sg > 0 && oa + 2.3 > ia) || (sg < 0 && oa - 2.3 < ia)) quad(W3(a, ia, 0), W3(a, oa + sg * 2.3, 0), W3(b, ob + sg * 2.3, 0), W3(b, ib, 0), balY); }); }
-        for (const [lat, zz, sz, tn] of CAB_BAL) { const d = 1.5 + (((zz * 60 - x0) % 60) + 60) % 60, o = O(x0 + d); if (o === null || d > FAR) continue; const pr = par(x0 + d) || 0; if (Math.abs(o - pr) < 2.3) continue;
-          add(d + 0.015, () => { const q = W3(d, o + lat * 2.2, 0.02); if (!q) return; const r = Math.max(0.6, sz * 0.06 * q.k); c.fillStyle = balT[tn < 0.33 ? 0 : tn < 0.66 ? 1 : 2]; c.fillRect(q.x - r / 2, q.y - r / 2, r, r * 0.7); }); }
+          add(b + 0.02, () => { if ((sg > 0 && oa + 2.3 > ia) || (sg < 0 && oa - 2.3 < ia)) { const A = W3(a, ia, 0), B = W3(a, oa + sg * 2.3, 0), C = W3(b, ob + sg * 2.3, 0), D = W3(b, ib, 0); if (!A || !B || !C || !D) return;
+            c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.lineTo(C.x, C.y); c.lineTo(D.x, D.y); c.closePath(); if (a > 60) { c.fillStyle = BOPT.far; c.fill(); } else balFill(c, W3, x0, a, b, oa, ob, BOPT.base, BOPT.dark); } }); } // kricak bertekstur sama dengan jalur utama
         for (let wd = Math.floor((x0 + 60) / 0.65) * 0.65; wd > x0 + 1.4; wd -= 0.65) { const o = O(wd); if (o === null) continue; const d = wd - x0, pr = par(wd) || 0, inTO = Math.abs(o - pr) < 3.2;
           // di daerah wesel: bantalan panjang menyangga kedua jalur sekaligus
-          add(d + 0.01, () => quad(W3(d - 0.12, (inTO ? Math.min(o, pr) : o) - 1.2, 0.05), W3(d - 0.12, (inTO ? Math.max(o, pr) : o) + 1.2, 0.05), W3(d + 0.12, (inTO ? Math.max(o, pr) : o) + 1.2, 0.05), W3(d + 0.12, (inTO ? Math.min(o, pr) : o) - 1.2, 0.05), Math.floor(wd / 0.65) % 7 === 0 ? slpO : slpY)); }
+          add(d + 0.01, () => { const l0 = (inTO ? Math.min(o, pr) : o) - 1.2, l1 = (inTO ? Math.max(o, pr) : o) + 1.2;
+            quad(W3(d - 0.12, l0, -0.04), W3(d - 0.12, l1, -0.04), W3(d - 0.12, l1, 0.05), W3(d - 0.12, l0, 0.05), SLPF); quad(W3(d - 0.12, l0, 0.05), W3(d - 0.12, l1, 0.05), W3(d + 0.12, l1, 0.05), W3(d + 0.12, l0, 0.05), Math.floor(wd / 0.65) % 7 === 0 ? mix(SLPT, '#ffffff', 0.08) : SLPT); // bantalan 3D
+            if (d < 24) for (const ro of [-0.53, 0.53]) relPad(c, W3, d, o + ro, RPAL); }); }
         for (let k = steps.length - 2; k >= 0; k--) { const a = steps[k], b = steps[k + 1], oa = O(x0 + a), ob = O(x0 + b); if (oa === null || ob === null) continue;
-          add(b, () => { for (const ro of [-0.53, 0.53]) { quad(W3(a, oa + ro - 0.04, 0.02), W3(b, ob + ro - 0.04, 0.02), W3(b, ob + ro - 0.035, 0.16), W3(a, oa + ro - 0.035, 0.16), '#3a3e42'); quad(W3(a, oa + ro - 0.035, 0.16), W3(b, ob + ro - 0.035, 0.16), W3(b, ob + ro + 0.035, 0.16), W3(a, oa + ro + 0.035, 0.16), '#a6aeb2');
+          add(b, () => { for (const ro of [-0.53, 0.53]) { relSlice(c, W3, a, b, oa + ro, ob + ro, RPAL, Math.sign(ROPT.camO - (oa + ob) / 2 - ro) || 1, a < 24); // rel berprofil sama dengan jalur utama
+            if (a < 24) for (let wd = Math.ceil((x0 + a) / 0.65) * 0.65; wd < x0 + b; wd += 0.65) { const o = O(wd); if (o !== null && wd - x0 > 1.4) relFast(c, W3, wd - x0, o + ro, RPAL, wd - x0 < 14); }
             // kilau matahari rendah di kepala rel stasiun: makin jauh & makin searah matahari makin terang (pantulan sudut landai)
             if (YD.station && SUNK > 0 && !night) { const q = W3((a + b) / 2, (oa + ob) / 2 + ro, 0.16); if (q) { const f = clamp(1 - Math.abs(q.x - SUN.x) / (W * 0.55), 0, 1), fd = clamp(((a + b) / 2 - 4) / 40, 0, 1), al = SUNK * (0.25 + 0.75 * f * f) * (0.35 + 0.65 * fd);
               if (al > 0.03) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(0.95, al); quad(W3(a, oa + ro - 0.02, 0.165), W3(b, ob + ro - 0.02, 0.165), W3(b, ob + ro + 0.02, 0.165), W3(a, oa + ro + 0.02, 0.165), '#ffd9a0'); c.restore(); }
@@ -11470,20 +11458,17 @@
     }
     if (part === 'field') return;
 
-    // balas: muka atas terlihat dari atas, lereng depan lebih gelap
+    // balas kricak bertekstur (muka atas dilihat miring, lereng depan bertepi tak rata), bantalan bervolume, batu & rumput di kaki tanggul
     const yFar = gy - 0.6 * ppm;
-    c.fillStyle = mix('#8d8275', '#a59a8c', p); c.fillRect(0, yFar, W, gy + 0.5 * ppm - yFar);
-    c.fillStyle = mix('#5d5349', '#766a5e', p);
-    c.beginPath(); c.moveTo(0, gy + 0.5 * ppm); c.lineTo(W, gy + 0.5 * ppm); c.lineTo(W, yTop); c.lineTo(0, yTop); c.closePath(); c.fill();
-    c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(0, yTop - 0.2 * ppm, W, 0.2 * ppm);
+    balSide(c, V, { p });
     if (onScreen) {
       // lantai baja jembatan menggantikan balas
-      c.fillStyle = ROUTE.bridge && ROUTE.bridge.wood ? (V.night ? '#2c2219' : '#5a4430') : V.night ? '#2a3038' : '#4a535a'; c.fillRect(bx0 - 2 * ppm, yFar, bx1 - bx0 + 4 * ppm, yTop - yFar);
+      c.fillStyle = ROUTE.bridge && ROUTE.bridge.wood ? (V.night ? '#2c2219' : '#5a4430') : V.night ? '#2a3038' : '#4a535a'; c.fillRect(bx0 - 2 * ppm, yFar, bx1 - bx0 + 4 * ppm, yTop + 0.4 * ppm - yFar);
     }
-    // bantalan beton dalam perspektif (ujung jauh sedikit menyempit ke tengah)
+    // bantalan beton di lantai jembatan (perspektif, ujung jauh sedikit menyempit ke tengah)
     c.fillStyle = mix('#6f6a63', '#8b857b', p);
     const step = 1.2;
-    for (let m = Math.floor(V.wx0 / step) * step; m < V.wx1; m += step) {
+    if (onScreen) for (let m = Math.floor(Math.max(V.wx0, (bx0 - X(0)) / ppm - 3) / step) * step; m < Math.min(V.wx1, (bx1 - X(0)) / ppm + 3); m += step) {
       const sx = X(m), fxp = W * 0.5 + (sx - W * 0.5) * 0.985;
       c.beginPath();
       c.moveTo(fxp, yFar + 0.12 * ppm); c.lineTo(fxp + 0.26 * ppm, yFar + 0.12 * ppm);
@@ -11507,26 +11492,197 @@
     }
   }
 
+  // ---------- balas & rel detail (tampak samping & kokpit) ----------
+  // ubin batu kricak: poligon granit bersudut 5-7 sisi, sisi terang menghadap cahaya, bayangan di celah; bisa diulang mulus
+  const BAL_TILE = {};
+  function balTile(key, size, n, r0, r1, pal, gap) {
+    if (BAL_TILE[key]) return BAL_TILE[key];
+    const cv = document.createElement('canvas'); cv.width = cv.height = size; const g = cv.getContext('2d');
+    g.fillStyle = gap; g.fillRect(0, 0, size, size);
+    let sd = 1; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    const stones = []; for (let i = 0; i < n; i++) stones.push({ x: rnd() * size, y: rnd() * size, r: r0 + (r1 - r0) * Math.pow(rnd(), 1.6), col: pal[Math.floor(rnd() * pal.length)], a: rnd() * 6.28, m: 5 + Math.floor(rnd() * 3), j: Array.from({ length: 8 }, () => 0.7 + rnd() * 0.45), lt: rnd() });
+    stones.sort((p, q) => p.y - q.y);
+    for (const s of stones) for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) { const x = s.x + ox, y = s.y + oy; if (x < -s.r * 2 || x > size + s.r * 2 || y < -s.r * 2 || y > size + s.r * 2) continue;
+      const poly = (k, dx, dy) => { g.beginPath(); for (let v = 0; v < s.m; v++) { const an = s.a + v / s.m * 6.283, rr = s.r * s.j[v] * k; g.lineTo(x + dx + Math.cos(an) * rr, y + dy + Math.sin(an) * rr * 0.86); } g.closePath(); };
+      g.fillStyle = 'rgba(0,0,0,0.22)'; poly(1.05, s.r * 0.18, s.r * 0.22); g.fill();
+      g.fillStyle = s.col; poly(1, 0, 0); g.fill();
+      g.fillStyle = `rgba(255,255,255,${(0.1 + 0.1 * s.lt).toFixed(2)})`; poly(0.62, -s.r * 0.2, -s.r * 0.24); g.fill();
+      g.fillStyle = 'rgba(0,0,0,0.16)'; poly(0.5, s.r * 0.28, s.r * 0.3); g.fill(); }
+    return (BAL_TILE[key] = cv);
+  }
+  const BAL_PAL = ['#8e877e', '#9d968c', '#857e76', '#a8a197', '#8d8c8c', '#98918a', '#7f7972', '#a29d95', '#928f8b', '#aca59b'];
+  const balTex = () => balTile('main', 256, 560, 5, 10, BAL_PAL, '#5a544c'); // kokpit: 1 ubin = 1,4 m
+  const balTexSide = () => balTile('side', 128, 320, 1.6, 3.4, BAL_PAL, '#6a6259'); // tampak samping (muka atas)
+  const balTexSideD = () => balTile('sideD', 128, 320, 1.6, 3.4, BAL_PAL.map((q) => mix(q, '#3a3028', 0.32)), '#463e35'); // lereng depan (lebih gelap)
+  // pola kricak tampak samping terpaku di dunia (dipakai juga oleh jalur 2/3, sepur belok, emplasemen)
+  function balPatSide(c, V, slope) { const tex = slope ? balTexSide() : balTexSide(), T = tex.width, sx = V.ppm / 52 * (slope ? 1.3 : 1), sy = slope ? sx * 0.62 : sx * 0.42, pat = c.createPattern(slope ? balTexSideD() : tex, 'repeat');
+    pat.setTransform(new DOMMatrix([sx, 0, 0, sy, V.X(0) % (T * sx), V.gy])); return pat; }
+
+  // ---- tampak samping jalur utama: muka atas kricak (dilihat miring), lereng depan, bantalan bervolume, kricak menimbun kaki bantalan, batu & rumput di kaki tanggul ----
+  function balSide(c, V, o) {
+    const { ppm, gy, X } = V, yFar = gy - 0.6 * ppm, yNear = gy + 0.5 * ppm, yToe = gy + 1.55 * ppm, p = o.p;
+    c.fillStyle = balPatSide(c, V, false); c.fillRect(0, yFar, W, yNear - yFar);
+    c.beginPath(); c.moveTo(0, yNear); for (let x = 0; x <= W + 8; x += 6) { const m = (x - X(0)) / ppm; c.lineTo(x, yNear - (hash(Math.floor(m * 6)) * 0.12) * ppm); } c.lineTo(W, yToe); for (let x = W; x >= -8; x -= 5) { const m = (x - X(0)) / ppm; c.lineTo(x, yToe + (hash(Math.floor(m * 4) + 7) - 0.3) * 0.22 * ppm); } c.closePath();
+    c.fillStyle = balPatSide(c, V, true); c.fill();
+    const sg = c.createLinearGradient(0, yNear, 0, yToe); sg.addColorStop(0, 'rgba(255,255,255,0.08)'); sg.addColorStop(1, 'rgba(0,0,0,0.25)'); c.fillStyle = sg; c.fill();
+    if (p < 1) { c.fillStyle = `rgba(0,0,0,${((1 - p) * 0.12).toFixed(3)})`; c.fillRect(0, yFar, W, yToe + 0.3 * ppm - yFar); } // pagi/petang sedikit lebih redup (malam ditangani lapis malam)
+    const step = 1.2, slp = mix('#aaa59b', '#c4bfb4', p), slpF = mix('#5f5a54', '#77726a', p); // beton lebih terang dari kricak agar terbaca di zoom jauh
+    for (let m = Math.floor(V.wx0 / step) * step; m < V.wx1; m += step) { const s0 = X(m), fxp = W * 0.5 + (s0 - W * 0.5) * 0.985, w0 = 0.26 * ppm, w1 = 0.3 * ppm, yb = gy + 0.32 * ppm;
+      c.fillStyle = slp; c.beginPath(); c.moveTo(fxp, yFar + 0.12 * ppm); c.lineTo(fxp + w0, yFar + 0.12 * ppm); c.lineTo(s0 + w1, yb); c.lineTo(s0, yb); c.closePath(); c.fill();
+      c.fillStyle = slpF; c.fillRect(s0, yb, w1, 0.13 * ppm);
+      c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(fxp, yFar + 0.12 * ppm); c.lineTo(fxp + 0.05 * ppm, yFar + 0.12 * ppm); c.lineTo(s0 + 0.06 * ppm, yb); c.lineTo(s0, yb); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(0,0,0,0.22)'; c.beginPath(); c.moveTo(fxp + w0, yFar + 0.12 * ppm); c.lineTo(fxp + w0 + 0.1 * ppm, yFar + 0.14 * ppm); c.lineTo(s0 + w1 + 0.14 * ppm, yb + 0.04 * ppm); c.lineTo(s0 + w1, yb); c.closePath(); c.fill(); }
+    if (ppm > 9) for (let m = Math.floor(V.wx0 / 0.3) * 0.3; m < V.wx1; m += 0.3) { const h1 = hash(m * 3.17 + 1), x = X(m + h1 * 0.25), y = gy + (0.24 + hash(m * 7.1) * 0.22) * ppm, r = (0.05 + 0.05 * hash(m * 5.3)) * ppm;
+      c.fillStyle = BAL_PAL[Math.floor(hash(m * 9.7) * BAL_PAL.length)]; c.beginPath(); c.moveTo(x - r, y); c.lineTo(x - r * 0.3, y - r * 0.8); c.lineTo(x + r * 0.7, y - r * 0.6); c.lineTo(x + r, y + r * 0.2); c.lineTo(x, y + r * 0.6); c.closePath(); c.fill(); }
+    for (let m = Math.floor(V.wx0 / 0.9) * 0.9; m < V.wx1; m += 0.9) { const x = X(m + hash(m) * 0.6), y = yToe + (0.05 + hash(m * 2.3) * 0.25) * ppm;
+      if (hash(m * 4.1) < 0.6) { const r = (0.06 + 0.06 * hash(m * 6.1)) * ppm; c.fillStyle = BAL_PAL[Math.floor(hash(m * 1.9) * BAL_PAL.length)]; c.beginPath(); c.ellipse(x, y, r, r * 0.6, 0, 0, 7); c.fill(); }
+      if (hash(m * 8.3) < 0.35) { c.fillStyle = mix('#4f7a36', '#6a9a44', p); const hh = (0.25 + hash(m * 3.3) * 0.3) * ppm; c.beginPath(); c.moveTo(x - 0.2 * ppm, y + 0.05 * ppm); c.lineTo(x - 0.08 * ppm, y - hh); c.lineTo(x, y - hh * 0.4); c.lineTo(x + 0.1 * ppm, y - hh * 0.9); c.lineTo(x + 0.22 * ppm, y + 0.05 * ppm); c.closePath(); c.fill(); } }
+  }
+
+  // ---- rel: profil UIC54 (kepala membulat, badan cekung, kaki melebar), sisi berkarat, jalur gosok roda mengilap, bantalan karet,
+  // tumpuan bahu besi cor, klip elastis "e", las termit tiap 25 m, sambungan pelat & 4 baut tiap 150 m ----
+  const REL_WELD = 25, REL_JOINT = 150;
+  function relPal(o) { const t = (c0) => { let q = c0; if (o.night) q = mix(q, '#141828', 0.62); else if (o.dark) q = mix(q, '#2a2830', o.dark); if (o.wet) q = mix(q, '#1a1e24', 0.18); return q; };
+    return { top: t(o.wet ? '#f4f7f8' : '#e4e9eb'), topE: t('#8f8f8a'), headS: t('#7c7d7c'), headU: t('#2e2a28'), web: t('#5b4a3e'), webD: t('#352c26'), footT: t('#7a6656'), footE: t('#4a3c32'),
+      pad: t('#1c1c1e'), sh: t('#5e6064'), shT: t('#7e8084'), clip: t('#b8922e'), clipH: t('#f0d278'), weld: t('#9a9a96'), plate: t('#55575a'), bolt: t('#8a8c8e'), rust: o.night ? 'rgba(60,40,30,0.35)' : 'rgba(120,66,34,0.28)', footS: mix(t('#7a6656'), '#000000', 0.15), shine: mix(t('#7c7d7c'), t(o.wet ? '#f4f7f8' : '#e4e9eb'), 0.6) }; }
+  const REL_PALS = {}; const relPalC = (o) => { const k = (o.night ? 'n' : 'd') + (o.wet ? 'w' : '') + Math.round((o.dark || 0) * 20); return REL_PALS[k] || (REL_PALS[k] = relPal(o)); };
+
+  // penambat tampak samping di x (tengah bantalan): tumpuan bahu besi cor di depan kaki rel, klip "e" melengkung menekan kaki rel
+  function relSideFast(c, x, yh, s, P, L) { const yF = yh + 0.235 * s, yE = yh + 0.27 * s, yB = yh + 0.3 * s;
+    c.fillStyle = P.sh; c.fillRect(x - 0.08 * s, yE - 0.02 * s, 0.16 * s, yB - yE + 0.04 * s); c.fillStyle = P.shT; c.fillRect(x - 0.08 * s, yE - 0.02 * s, 0.16 * s, Math.max(1, 0.012 * s));
+    c.lineWidth = Math.max(1.2, 0.03 * s); c.strokeStyle = P.clip; c.beginPath(); c.moveTo(x - 0.05 * s, yE); c.bezierCurveTo(x - 0.15 * s, yE - 0.09 * s, x + 0.02 * s, yF - 0.07 * s, x + 0.1 * s, yF + 0.005 * s); c.stroke();
+    if (L) { c.lineWidth = Math.max(0.8, 0.01 * s); c.strokeStyle = P.clipH; c.beginPath(); c.moveTo(x - 0.075 * s, yE - 0.045 * s); c.bezierCurveTo(x - 0.06 * s, yE - 0.08 * s, x + 0.02 * s, yF - 0.07 * s, x + 0.07 * s, yF - 0.02 * s); c.stroke(); } }
+  // tampak samping, satu rel lurus: yh = tinggi kepala di layar, s = skala (ppm × k), slpX(m) = x tengah bantalan pada tinggi kaki rel
+  function relSideRail(c, V, yh, s, o, slpX, wofs) {
+    const { X } = V, P = relPalC(o), step = 1.2, L = s > 18;
+    const yT = yh, yS = yh + 0.03 * s, yU = yh + 0.12 * s, yW = yh + 0.135 * s, yF = yh + 0.235 * s, yE = yh + 0.27 * s, yB = yh + 0.3 * s;
+    if (s > 4) for (let m = Math.floor(V.wx0 / step) * step; m < V.wx1; m += step) { const x = slpX(m); c.fillStyle = P.pad; c.fillRect(x - 0.13 * s, yB - 0.005 * s, 0.26 * s, Math.max(1, 0.03 * s)); }
+    c.fillStyle = P.footT; c.fillRect(0, yF, W, yE - yF); c.fillStyle = P.footE; c.fillRect(0, yE, W, Math.max(1, yB - yE));
+    const wg = c.createLinearGradient(0, yU, 0, yF); wg.addColorStop(0, P.headU); wg.addColorStop(0.3, P.webD); wg.addColorStop(0.75, P.web); wg.addColorStop(1, mix(P.web, P.footT, 0.6)); c.fillStyle = wg; c.fillRect(0, yU, W, yF - yU);
+    const hg = c.createLinearGradient(0, yS, 0, yU); hg.addColorStop(0, mix(P.headS, '#ffffff', 0.18)); hg.addColorStop(0.5, P.headS); hg.addColorStop(1, mix(P.headS, '#000000', 0.35)); c.fillStyle = hg; c.fillRect(0, yS, W, yU - yS);
+    c.fillStyle = P.headU; c.fillRect(0, yU, W, Math.max(1, yW - yU));
+    c.fillStyle = P.topE; c.fillRect(0, yT, W, Math.max(1, yS - yT)); c.fillStyle = P.top; c.fillRect(0, yT + (yS - yT) * 0.22, W, Math.max(1, (yS - yT) * 0.6));
+    if (L) for (let m = Math.floor(V.wx0 / 0.7) * 0.7; m < V.wx1; m += 0.7) { const h1 = hash(m * 2.31 + s), x = X(m + h1 * 0.4), w = (0.25 + hash(m * 5.7) * 0.6) * s;
+      if (h1 < 0.55) { c.fillStyle = P.rust; c.fillRect(x, yW, w, yB - yW); }
+      if (hash(m * 9.1) < 0.3) { c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(x, yS + (yU - yS) * 0.3, w * 1.4, Math.max(1, 0.012 * s)); } }
+    if (s > 6) for (let m = Math.floor(V.wx0 / REL_WELD) * REL_WELD; m < V.wx1; m += REL_WELD) { const x = X(m + (wofs || 0)), joint = Math.round(m / REL_WELD) % (REL_JOINT / REL_WELD) === 0;
+      if (joint) { c.fillStyle = '#121214'; c.fillRect(x - 0.006 * s, yT, Math.max(1, 0.012 * s), yU - yT);
+        const pw = 0.62 * s; c.fillStyle = P.plate; c.fillRect(x - pw / 2, yW, pw, yF - yW + 0.01 * s); c.fillStyle = 'rgba(255,255,255,0.14)'; c.fillRect(x - pw / 2, yW, pw, Math.max(1, 0.012 * s)); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x - pw / 2, yF - 0.006 * s, pw, Math.max(1, 0.016 * s));
+        if (L) for (const bx of [-0.23, -0.08, 0.08, 0.23]) { const cx = x + bx * s, cy = (yW + yF) / 2, r = 0.028 * s; c.fillStyle = P.bolt; c.fillRect(cx - r, cy - r, r * 2, r * 2); c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(cx - r, cy + r * 0.4, r * 2, r * 0.6); c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(cx - r * 0.5, cy - r * 0.6, r, r * 0.4); } }
+      else { const ww = Math.max(1.5, 0.07 * s); c.fillStyle = P.weld; c.fillRect(x - ww / 2, yS - 0.004 * s, ww, yE - yS + 0.008 * s); c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(x + ww * 0.25, yS, ww * 0.25, yE - yS); c.fillStyle = mix(P.top, '#ffffff', 0.4); c.fillRect(x - ww * 0.9, yT, ww * 1.8, Math.max(1, yS - yT)); } }
+    if (s > 6) { c.lineCap = 'round'; for (let m = Math.floor(V.wx0 / step) * step; m < V.wx1; m += step) relSideFast(c, slpX(m), yh, s, P, L); c.lineCap = 'butt'; }
+    if (o.night) { c.fillStyle = 'rgba(170,186,230,0.35)'; c.fillRect(0, yT, W, Math.max(1, (yS - yT) * 0.5)); }
+  }
+
+  // ---- kokpit: balas (irisan jarak, pola kricak dipetakan afin ke bidang tanah, bahu menurun) ----
+  // o = { off(d) geser lateral sumbu jalur, ok(d) irisan dipakai?, floor (batas lateral kiri, agar tidak menimpa jalur 1), near, far, dark }
+  function balCab(c, W3, x0, steps, o) {
+    const tex = balTex(), T = tex.width, TM = 1.4, sc = TM / T, crest = 1.65, toe = 2.75, drop = 0.32, off = o.off || (() => 0), ok = o.ok || (() => true), fl = o.floor === undefined ? -99 : o.floor, near = o.near || 60;
+    const pt = c.createPattern(tex, 'repeat'), L = (d, l) => Math.max(fl, off(d) + l), far = [];
+    for (let i = steps.length - 2; i >= 0; i--) { const a = steps[i], b = steps[i + 1]; if (!ok((a + b) / 2)) continue;
+      const pr = [W3(a, L(a, -toe), -drop), W3(a, L(a, -crest), 0), W3(a, L(a, crest), 0), W3(a, L(a, toe), -drop), W3(b, L(b, toe), -drop), W3(b, L(b, crest), 0), W3(b, L(b, -crest), 0), W3(b, L(b, -toe), -drop)]; if (pr.some((q) => !q)) continue;
+      c.beginPath(); c.moveTo(pr[0].x, pr[0].y); for (let k = 1; k < 8; k++) c.lineTo(pr[k].x, pr[k].y); c.closePath();
+      if (a > near) { c.fillStyle = o.far; c.fill(); continue; }
+      c.fillStyle = o.base; c.fill();
+      const P0 = W3(a, off(a), 0), P1 = W3(a, off(a) + 1, 0), P2 = W3(b, off(b), 0);
+      if (P0 && P1 && P2) { const ex = { x: (P1.x - P0.x) * sc, y: (P1.y - P0.y) * sc }, ey = { x: (P2.x - P0.x) / (b - a) * sc, y: (P2.y - P0.y) / (b - a) * sc }, z = x0 + a;
+        pt.setTransform(new DOMMatrix([ex.x, ex.y, ey.x, ey.y, P0.x - (z / sc) * ey.x, P0.y - (z / sc) * ey.y])); c.fillStyle = pt; c.fill(); }
+      if (o.dark > 0.01) { c.fillStyle = `rgba(30,30,42,${o.dark.toFixed(3)})`; c.fill(); }
+      // bahu miring digelapkan (menghadap samping)
+      c.fillStyle = 'rgba(30,24,20,0.3)';
+      for (const [u, v, w, x] of [[0, 1, 6, 7], [2, 3, 4, 5]]) { if (Math.abs(pr[u].x - pr[v].x) < 0.5 && Math.abs(pr[w].x - pr[x].x) < 0.5) continue; c.beginPath(); c.moveTo(pr[u].x, pr[u].y); c.lineTo(pr[v].x, pr[v].y); c.lineTo(pr[w].x, pr[w].y); c.lineTo(pr[x].x, pr[x].y); c.closePath(); c.fill(); }
+    }
+    void far;
+  }
+  // bantalan beton 3D (muka depan, bidang atas, tepi terkena cahaya) + kricak menimbun kakinya
+  function balCabSleepers(c, W3, x0, o) {
+    const off = o.off || (() => 0), ok = o.ok || (() => true), fl = o.floor === undefined ? -99 : o.floor, slp = 0.65, top = o.top, front = o.front, crib = o.crib !== false;
+    for (let wd = Math.floor((x0 + (o.range || 60)) / slp) * slp; wd > x0 + 1.4; wd -= slp) { const d = wd - x0; if (!ok(d)) continue; const of = off(d), l0 = Math.max(fl - 0.02, of - 1.3), l1 = of + 1.3; if (l1 <= l0) continue; const odd = Math.floor(wd / slp) % 7 === 0;
+      const t0 = W3(d - 0.12, l0, 0.05), t1 = W3(d - 0.12, l1, 0.05), t2 = W3(d + 0.12, l1, 0.05), t3 = W3(d + 0.12, l0, 0.05), f0 = W3(d - 0.12, l0, -0.04), f1 = W3(d - 0.12, l1, -0.04); if (!t0 || !t1 || !t2 || !t3 || !f0 || !f1) continue;
+      c.fillStyle = front; c.beginPath(); c.moveTo(f0.x, f0.y); c.lineTo(f1.x, f1.y); c.lineTo(t1.x, t1.y); c.lineTo(t0.x, t0.y); c.closePath(); c.fill();
+      c.fillStyle = odd ? mix(top, '#ffffff', 0.08) : top; c.beginPath(); c.moveTo(t0.x, t0.y); c.lineTo(t1.x, t1.y); c.lineTo(t2.x, t2.y); c.lineTo(t3.x, t3.y); c.closePath(); c.fill();
+      if (d < 22) { c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = Math.max(0.6, 0.012 * t0.k); c.beginPath(); c.moveTo(t0.x, t0.y); c.lineTo(t1.x, t1.y); c.stroke();
+        if (crib && !(o.skipCrib && o.skipCrib(d))) for (let q = 0; q < 10; q++) { const lat = of - 1.4 + q * 0.31 + hash(wd * 3 + q) * 0.12; if (lat < fl) continue; const st = W3(d - 0.16 - hash(wd + q) * 0.05, lat, -0.01); if (!st) continue; const r = (0.035 + 0.03 * hash(wd * 7 + q)) * st.k; c.fillStyle = o.cribCol ? o.cribCol[q % o.cribCol.length] : BAL_PAL[Math.floor(hash(wd * 5 + q * 1.3) * BAL_PAL.length)]; c.beginPath(); c.moveTo(st.x - r, st.y); c.lineTo(st.x - r * 0.3, st.y - r * 0.7); c.lineTo(st.x + r * 0.8, st.y - r * 0.5); c.lineTo(st.x + r, st.y + r * 0.2); c.closePath(); c.fill(); } } }
+  }
+  // satu irisan satu rel (a→b, sumbu rel ra→rb), sd = sisi yang menghadap mata, full = detail penuh (dekat)
+  function relSlice(c, W3, a, b, ra, rb, P, sd, full) {
+    const st = (l0, h0, l1, h1, col) => { const A = W3(a, ra + l0, h0), B = W3(b, rb + l0, h0), C = W3(b, rb + l1, h1), D = W3(a, ra + l1, h1); if (!A || !B || !C || !D) return; c.fillStyle = col; c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.lineTo(C.x, C.y); c.lineTo(D.x, D.y); c.closePath(); c.fill(); };
+    if (full) st(-sd * 0.075, 0.055, -sd * 0.012, 0.072, P.footS);
+    st(sd * 0.009, 0.072, sd * 0.009, 0.12, P.webD);
+    if (full) st(sd * 0.009, 0.072, sd * 0.009, 0.09, P.web);
+    st(sd * 0.012, 0.072, sd * 0.075, 0.055, P.footT);
+    if (full) { st(sd * 0.075, 0.055, sd * 0.075, 0.048, P.footE); st(sd * 0.036, 0.12, sd * 0.03, 0.115, P.headU); }
+    st(sd * 0.036, 0.12, sd * 0.036, 0.145, P.headS);
+    st(sd * 0.036, 0.145, sd * 0.03, 0.158, P.shine);
+    st(-0.036, 0.16, 0.036, 0.16, P.topE);
+    st(-0.018 + sd * 0.006, 0.161, 0.022 + sd * 0.006, 0.161, P.top);
+  }
+  // penambat satu rel di satu bantalan: bantalan karet, tumpuan bahu besi cor di kiri-kanan kaki, klip "e" melengkung menekan kaki rel
+  function relFast(c, W3, d, R, P, hl) {
+    const quad = (a, b, cc, e, col) => { if (!a || !b || !cc || !e) return; c.fillStyle = col; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(cc.x, cc.y); c.lineTo(e.x, e.y); c.closePath(); c.fill(); };
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    for (const sg of [-1, 1]) { const L0 = R + sg * 0.09, L1 = R + sg * 0.15;
+      quad(W3(d - 0.06, L0, 0.095), W3(d + 0.06, L0, 0.095), W3(d + 0.06, L1, 0.095), W3(d - 0.06, L1, 0.095), P.shT); quad(W3(d - 0.06, L0, 0.05), W3(d - 0.06, L1, 0.05), W3(d - 0.06, L1, 0.095), W3(d - 0.06, L0, 0.095), P.sh);
+      const pts = [[-0.1, 0.13, 0.07], [-0.1, 0.085, 0.08], [-0.02, 0.06, 0.085], [0.06, 0.075, 0.082], [0.1, 0.11, 0.085], [0.04, 0.125, 0.1], [0, 0.12, 0.1]].map(([dz, l, h]) => W3(d + dz, R + sg * l, h));
+      if (pts.some((q) => !q)) continue; const k = pts[2].k;
+      c.strokeStyle = P.clip; c.lineWidth = Math.max(1, 0.022 * k); c.beginPath(); c.moveTo(pts[0].x, pts[0].y); for (let j = 1; j < pts.length; j++) c.lineTo(pts[j].x, pts[j].y); c.stroke();
+      if (hl) { c.strokeStyle = P.clipH; c.lineWidth = Math.max(0.6, 0.007 * k); c.beginPath(); c.moveTo(pts[1].x, pts[1].y - 0.006 * k); c.lineTo(pts[2].x, pts[2].y - 0.006 * k); c.lineTo(pts[3].x, pts[3].y - 0.006 * k); c.stroke(); } }
+    c.lineCap = 'butt'; c.lineJoin = 'miter';
+  }
+  const relPad = (c, W3, d, R, P) => { const a = W3(d - 0.09, R - 0.088, 0.052), b = W3(d + 0.09, R - 0.088, 0.052), e = W3(d + 0.09, R + 0.088, 0.052), f = W3(d - 0.09, R + 0.088, 0.052); if (!a || !b || !e || !f) return; c.fillStyle = P.pad; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(e.x, e.y); c.lineTo(f.x, f.y); c.closePath(); c.fill(); }; // bantalan karet di bawah kaki rel
+  // isi jalur (path) yang sudah dibuat dengan pola kricak terpaku di dunia; sumbu pemetaan: lateral o pada jarak a → b
+  let BAL_PT = null;
+  function balFill(c, W3, x0, a, b, oa, ob, base, dark) {
+    c.fillStyle = base; c.fill();
+    const tex = balTex(), sc = 1.4 / tex.width, P0 = W3(a, oa, 0), P1 = W3(a, oa + 1, 0), P2 = W3(b, ob, 0); if (!P0 || !P1 || !P2) return;
+    if (!BAL_PT || BAL_PT.c !== c) BAL_PT = { c, pt: c.createPattern(tex, 'repeat') };
+    const ex = { x: (P1.x - P0.x) * sc, y: (P1.y - P0.y) * sc }, ey = { x: (P2.x - P0.x) / (b - a) * sc, y: (P2.y - P0.y) / (b - a) * sc }, z = x0 + a;
+    BAL_PT.pt.setTransform(new DOMMatrix([ex.x, ex.y, ey.x, ey.y, P0.x - (z / sc) * ey.x, P0.y - (z / sc) * ey.y])); c.fillStyle = BAL_PT.pt; c.fill();
+    if (dark > 0.01) { c.fillStyle = `rgba(30,30,42,${dark.toFixed(3)})`; c.fill(); }
+  }
+  // ---- kokpit: rel 3D (kaki kiri-kanan, badan cekung, muka dalam kepala tergosok flens, jalur gosok), penambat & las ----
+  // o = { off(d), ok(d), camO (posisi lateral mata), night, dark, wet, range }
+  function relCab(c, W3, x0, steps, o) {
+    const P = relPalC(o), camO = o.camO || 0, off = o.off || (() => 0), ok = o.ok || (() => true), near = o.range || 28, rails = [-0.53, 0.53];
+    const quad = (a, b, cc, d, col) => { if (!a || !b || !cc || !d) return; c.fillStyle = col; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(cc.x, cc.y); c.lineTo(d.x, d.y); c.closePath(); c.fill(); };
+    const strip = (a, b, oa, ob, l0, h0, l1, h1, col) => quad(W3(a, oa + l0, h0), W3(b, ob + l0, h0), W3(b, ob + l1, h1), W3(a, oa + l1, h1), col);
+    const slp = 0.65;
+    for (let wd = Math.floor((x0 + near) / slp) * slp; wd > x0 + 1.4; wd -= slp) { const d = wd - x0; if (!ok(d)) continue; const of = off(d); for (const r of rails) relPad(c, W3, d, of + r, P); }
+    // jauh (>60 m): satu poligon per rel untuk kepala (muka dalam + atas)
+    for (const r of rails) { const fr = steps.filter((d) => d >= 60); if (fr.length < 2) continue; let run = [];
+      const flush = () => { if (run.length < 2) { run = []; return; } const lo = run[0], sd = Math.sign(camO - (off(lo) + r)) || 1;
+        for (const [l0, h0, l1, h1, col] of [[sd * 0.036, 0.12, sd * 0.036, 0.16, P.headS], [-0.036, 0.16, 0.036, 0.16, mix(P.top, P.topE, 0.35)]]) { const A = [], B = []; let bad = false;
+          for (const d of run) { const q0 = W3(d, off(d) + r + l0, h0), q1 = W3(d, off(d) + r + l1, h1); if (!q0 || !q1) { bad = true; break; } A.push(q0); B.push(q1); }
+          if (bad) continue; c.fillStyle = col; c.beginPath(); A.forEach((q, k) => (k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); for (let k = B.length - 1; k >= 0; k--) c.lineTo(B[k].x, B[k].y); c.closePath(); c.fill(); c.strokeStyle = col; c.lineWidth = 0.8; c.stroke(); }
+        run = []; };
+      for (let i = fr.length - 1; i >= 0; i--) { if (ok(fr[i])) run.push(fr[i]); else flush(); } flush(); }
+    for (let i = steps.length - 2; i >= 0; i--) { const a = steps[i], b = steps[i + 1]; if (a >= 60 || !ok((a + b) / 2)) continue; const oa = off(a), ob = off(b), full = a < near;
+      for (const r of rails) { const ra = oa + r, rb = ob + r; relSlice(c, W3, a, b, ra, rb, P, Math.sign(camO - (ra + rb) / 2) || 1, full); } }
+    // belang karat terpaku di dunia, las termit & sambungan pelat
+    for (let wm = Math.floor((x0 + 1.2) / 0.8) * 0.8; wm < x0 + near; wm += 0.8) { const d = wm - x0; if (d < 1.2 || !ok(d)) continue; const of = off(d);
+      for (const r of rails) { const h = hash(wm * 3.7 + r * 11); if (h > 0.55) continue; const sd = Math.sign(camO - (of + r)) || 1, l = 0.2 + hash(wm * 1.3) * 0.5;
+        strip(d, d + l, of + r, of + r, sd * 0.009, 0.075, sd * 0.009, 0.115, P.rust); strip(d, d + l, of + r, of + r, sd * 0.014, 0.07, sd * 0.072, 0.056, P.rust); } }
+    for (let wm = Math.ceil((x0 + 1.4) / REL_WELD) * REL_WELD; wm < x0 + 120; wm += REL_WELD) { const d = wm - x0; if (!ok(d)) continue; const joint = Math.round(wm / REL_WELD) % (REL_JOINT / REL_WELD) === 0, of = off(d);
+      for (const r of rails) { const sd = Math.sign(camO - (of + r)) || 1, R = of + r;
+        if (joint) { strip(d - 0.01, d + 0.01, R, R, -0.037, 0.162, 0.037, 0.162, '#121214');
+          strip(d - 0.31, d + 0.31, R, R, sd * 0.03, 0.08, sd * 0.03, 0.118, P.plate); strip(d - 0.31, d + 0.31, R, R, sd * 0.03, 0.118, sd * 0.012, 0.12, mix(P.plate, '#ffffff', 0.2));
+          if (d < near) for (const bz of [-0.23, -0.08, 0.08, 0.23]) { const q = W3(d + bz, R + sd * 0.045, 0.1); if (!q) continue; const rr = 0.022 * q.k; c.fillStyle = P.bolt; c.fillRect(q.x - rr, q.y - rr, rr * 2, rr * 2); c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(q.x - rr * 0.6, q.y - rr * 0.7, rr * 1.2, rr * 0.4); } }
+        else { strip(d - 0.04, d + 0.04, R, R, -0.04, 0.162, 0.04, 0.162, mix(P.top, '#ffffff', 0.35)); if (d < 60) { strip(d - 0.035, d + 0.035, R, R, sd * 0.04, 0.07, sd * 0.04, 0.155, P.weld); strip(d - 0.035, d + 0.035, R, R, sd * 0.016, 0.07, sd * 0.08, 0.054, P.weld); } } } }
+    // penambat di tiap bantalan dekat
+    for (let wd = Math.floor((x0 + near) / slp) * slp; wd > x0 + 1.4; wd -= slp) { const d = wd - x0; if (!ok(d)) continue; const of = off(d); for (const r of rails) relFast(c, W3, d, of + r, P, d < 14); }
+  }
+
   // rel tampak samping: kaki rel di atas pelat landas, badan rel gelap, kepala rel baja terang yang mengilap,
   // penambat elastis di tiap bantalan, pantulan matahari yang berkilau lebih kuat di arah matahari (& basah saat hujan)
   function drawRailsSide(V) {
     const { c, ppm, gy, X } = V, night = V.night, wet = MIS.rain || V.storm, tf = V.tf || 0;
     const rails = [[gy - 0.48 * ppm, 0.62], [gy - 0.12 * ppm, 1]]; // [y kepala, skala (jauh/dekat)]
     const sun = sunPos(V), sunK = night || tf > 0.2 ? 0 : V.storm ? 0.35 : clamp(1.1 - V.p * 0.5, 0.45, 1) * (1 - twiOf(V.p));
-    const step = 1.2;
     for (const [yh, k] of rails) {
-      const head = Math.max(1.5, 0.13 * ppm * k), web = Math.max(1, 0.11 * ppm * k), foot = Math.max(1, 0.06 * ppm * k);
-      // pelat landas & penambat di tiap bantalan (rel dekat lebih jelas)
-      if (ppm * k > 4) for (let m = Math.floor(V.wx0 / step) * step; m < V.wx1; m += step) { const sx = X(m) + (k < 1 ? 0 : 0.15 * ppm);
-        c.fillStyle = night ? '#2a2c30' : '#4a4d50'; c.fillRect(sx - 0.18 * ppm * k, yh + head + web, 0.5 * ppm * k, foot + 1);
-        c.fillStyle = night ? '#3a3020' : '#b08a3a'; c.fillRect(sx - 0.05 * ppm * k, yh + head + web * 0.4, 0.12 * ppm * k, web * 0.9); }
-      // kaki & badan rel
-      c.fillStyle = night ? '#24272b' : '#4e5256'; c.fillRect(0, yh + head + web, W, foot);
-      c.fillStyle = night ? '#1b1d20' : '#3c4044'; c.fillRect(0, yh + head, W, web);
-      // kepala rel: baja mengilap (sisi atas terang, sisi samping gradasi)
-      const hg = c.createLinearGradient(0, yh, 0, yh + head); hg.addColorStop(0, night ? '#8a90a0' : '#e8ecee'); hg.addColorStop(0.35, night ? '#5a606a' : '#b4bcc0'); hg.addColorStop(1, night ? '#383c44' : '#767e84');
-      c.fillStyle = hg; c.fillRect(0, yh, W, head);
-      c.fillStyle = wet ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.55)'; c.fillRect(0, yh, W, Math.max(1, head * 0.18));
+      // rel berprofil: kepala membulat (jalur gosok mengilap), badan cekung berkarat, kaki melebar; bantalan karet, tumpuan bahu, klip "e", las & sambungan pelat
+      const slpX = (m) => { const s0 = X(m), fxp = W * 0.5 + (s0 - W * 0.5) * 0.985, t = (yh + 0.3 * ppm * k - (gy - 0.48 * ppm)) / (0.8 * ppm); return fxp + (s0 - fxp) * t + 0.14 * ppm; };
+      relSideRail(c, V, yh, ppm * k, { night, wet, dark: 0 }, slpX, k < 1 ? 7 : 0);
+      const head = Math.max(1.5, 0.065 * ppm * k); // pita kilau di bidang atas & tepi atas kepala rel
       // pantulan matahari: pita kilau di bawah posisi matahari + kilatan-kilatan pendek yang ikut bergeser bersama rel
       if (sunK > 0) {
         const bw = W * (wet ? 0.5 : 0.32), g = c.createLinearGradient(sun.x - bw, 0, sun.x + bw, 0), col = V.rim && !V.storm ? V.rim : '#ffffff';
@@ -14080,7 +14236,7 @@
     if (b <= a) return;
     const yAt = (x) => gy + MEET_NEAR * ppm * meetK(x);
     // balas jalur 2 sewarna & bertekstur sama dengan jalur 1; di daerah wesel celah antar-jalur terisi balas (satu hamparan), lereng gelap hanya di tepi luar
-    const balTop = mix('#8d8275', '#a59a8c', p), balSide = mix('#5d5349', '#766a5e', p), slp = mix('#6f6a63', '#8b857b', p), night = V.night;
+    const balTop = balPatSide(c, V, false), balSide = balPatSide(c, V, true), slp = mix('#6f6a63', '#8b857b', p), night = V.night; // kricak bertekstur sama dengan jalur 1
     const band = (yf0, yf1, col) => { c.fillStyle = col; c.beginPath(); for (let x = a; x <= b + 0.01; x += 1) c.lineTo(X(x), yf0(x)); for (let x = b; x >= a - 0.01; x -= 1) c.lineTo(X(x), yf1(x)); c.closePath(); c.fill(); };
     // jalur 1 tidak ditimpa sama sekali (pola balas & bantalannya tetap menerus melewati wesel): hamparan jalur 2 dimulai tepat di bawah bantalan jalur 1
     const G0 = gy + 0.3 * ppm, top2 = (x) => Math.max(G0, yAt(x) - 0.62 * ppm);
@@ -14304,7 +14460,7 @@
     const Y = ROUTE.yard; if (!Y) return;
     const { c, ppm, gy, X, wx0, wx1 } = V, p = V.p, night = V.night || p < 0.16, dawnK = clamp((0.45 - p) / 0.45, 0, 1);
     const yo = (o) => gy + DBL_K * o * ppm, a0 = wx0 - 6, b0 = wx1 + 6;
-    const balTop = mix('#8d8275', '#a59a8c', p), balSide = mix('#5d5349', '#766a5e', p), sleeper = mix('#6f6a63', '#8b857b', p);
+    const balTop = balPatSide(c, V, false), balSide = balPatSide(c, V, true), sleeper = mix('#6f6a63', '#8b857b', p); // kricak bertekstur sama dengan jalur utama
     const track = (O, s0, s1, kk, Op) => {
       const ok = (x) => O(x) !== null; if (s1 <= s0) return;
       // emplasemen = satu hamparan balas datar: tanah di antara jalur ini & jalur induknya diisi warna muka atas balas (bukan lereng gelap)
@@ -14419,7 +14575,7 @@
     const vias = (ROUTE.bridges || []).filter((q) => q.viaduct && q.to > a && q.from < b), onV = (x) => vias.some((q) => x > q.from && x < q.to);
     const segs = T && T.to > a && T.from < b ? [[a, Math.min(b, T.from)], [Math.max(a, T.to), b]].filter(([u, v]) => v > u) : [[a, b]];
     const concTop = night ? '#5e636e' : mix('#b5afa3', '#d2ccc0', p), slab = night ? '#4a4e58' : mix('#9d978c', '#b6b0a4', p);
-    const balTop = mix('#8d8275', '#a59a8c', p), balSide = mix('#5d5349', '#766a5e', p), sleeper = mix('#6f6a63', '#8b857b', p);
+    const balTop = balPatSide(c, V, false), balSide = balPatSide(c, V, true), sleeper = mix('#6f6a63', '#8b857b', p); // kricak bertekstur sama dengan jalur 1
     for (const [s0, s1] of segs) {
       // lantai beton viaduk di antara kedua jalur
       for (const q of vias) { const v0 = Math.max(s0, q.from), v1 = Math.min(s1, q.to); if (v1 <= v0) continue;
@@ -14453,17 +14609,19 @@
     const sunK = !night && tf <= 0.2 && !V.storm && ROUTE.yard && ROUTE.yard.station && ROUTE.yard.glow ? Math.max(sunK0, 0.7) : sunK0;
     const xa = X(s0), invX = (sx) => s0 + (sx - xa) / ppm;
     for (const [off, k0] of [[-0.48, 0.62], [-0.12, 1]]) {
-      const k = k0 * kk, head = Math.max(1.5, 0.13 * ppm * k), web = Math.max(1, 0.11 * ppm * k), foot = Math.max(1, 0.06 * ppm * k);
+      const k = k0 * kk, sz = ppm * k, head = Math.max(1.5, 0.065 * sz), P = relPalC({ night, wet });
       const path = (dy) => { c.beginPath(); let on = false; for (let x = s0; x <= s1 + 0.01; x += 2) { if (!ok(x)) { on = false; continue; } const y = yAt(x) + off * ppm * kk + dy; on ? c.lineTo(X(x), y) : c.moveTo(X(x), y); on = true; } };
       const line = (dy, w, col) => { path(dy); c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
-      if (ppm * k > 4) for (let m = Math.ceil(s0 / 1.2) * 1.2; m < s1; m += 1.2) { if (!ok(m)) continue; const sx = X(m) + (k0 < 1 ? 0 : 0.15 * ppm), yh = yAt(m) + off * ppm * kk;
-        c.fillStyle = night ? '#2a2c30' : '#4a4d50'; c.fillRect(sx - 0.18 * ppm * k, yh + head + web, 0.5 * ppm * k, foot + 1);
-        c.fillStyle = night ? '#3a3020' : '#b08a3a'; c.fillRect(sx - 0.05 * ppm * k, yh + head + web * 0.4, 0.12 * ppm * k, web * 0.9); }
-      line(head + web + foot / 2, foot, night ? '#24272b' : '#4e5256');
-      line(head + web / 2, web, night ? '#1b1d20' : '#3c4044');
-      line(head / 2, head, night ? '#383c44' : '#767e84');
-      line(head * 0.3, head * 0.6, night ? '#5a606a' : '#b4bcc0');
-      line(head * 0.09, Math.max(1, head * 0.18), wet ? 'rgba(255,255,255,0.75)' : night ? 'rgba(200,210,230,0.5)' : 'rgba(255,255,255,0.6)');
+      // rel berprofil sama dengan jalur utama: bantalan karet, kaki melebar, badan cekung berkarat, kepala dengan jalur gosok mengilap, penambat & las termit
+      const yv = (m) => yAt(m) + off * ppm * kk;
+      if (sz > 4) for (let m = Math.ceil(s0 / 1.2) * 1.2; m < s1; m += 1.2) { if (!ok(m)) continue; const sx = X(m) + 0.15 * ppm * kk; c.fillStyle = P.pad; c.fillRect(sx - 0.13 * sz, yv(m) + 0.295 * sz, 0.26 * sz, Math.max(1, 0.03 * sz)); }
+      line(0.285 * sz, Math.max(1, 0.03 * sz), P.footE); line(0.2525 * sz, Math.max(1, 0.035 * sz), P.footT);
+      line(0.1775 * sz, Math.max(1, 0.115 * sz), P.webD); line(0.21 * sz, Math.max(1, 0.05 * sz), P.web);
+      line(0.1275 * sz, Math.max(1, 0.015 * sz), P.headU); line(0.075 * sz, Math.max(1, 0.09 * sz), P.headS); line(0.05 * sz, Math.max(1, 0.03 * sz), mix(P.headS, '#ffffff', 0.18));
+      line(0.015 * sz, Math.max(1, 0.03 * sz), P.topE); line(0.015 * sz, Math.max(1, 0.018 * sz), P.top);
+      if (sz > 6) { for (let m = Math.ceil(s0 / REL_WELD) * REL_WELD; m < s1; m += REL_WELD) { if (!ok(m)) continue; const x = X(m), y = yv(m), ww = Math.max(1.5, 0.07 * sz); c.fillStyle = P.weld; c.fillRect(x - ww / 2, y + 0.026 * sz, ww, 0.248 * sz); c.fillStyle = mix(P.top, '#ffffff', 0.4); c.fillRect(x - ww * 0.9, y, ww * 1.8, Math.max(1, 0.03 * sz)); }
+        c.lineCap = 'round'; for (let m = Math.ceil(s0 / 1.2) * 1.2; m < s1; m += 1.2) { if (!ok(m)) continue; relSideFast(c, X(m) + 0.15 * ppm * kk, yv(m), sz, P, sz > 18); } c.lineCap = 'butt'; }
+      if (night) line(0.008 * sz, Math.max(1, 0.015 * sz), 'rgba(170,186,230,0.35)');
       if (sunK > 0) {
         const bw = W * (wet ? 0.5 : 0.32), g = c.createLinearGradient(sun.x - bw, 0, sun.x + bw, 0), col = V.rim && !V.storm ? V.rim : '#ffffff';
         g.addColorStop(0, 'rgba(255,240,210,0)'); g.addColorStop(0.5, `rgba(255,244,220,${(0.85 * sunK).toFixed(3)})`); g.addColorStop(1, 'rgba(255,240,210,0)');
