@@ -11578,21 +11578,34 @@
   // o = { off(d) geser lateral sumbu jalur, ok(d) irisan dipakai?, floor (batas lateral kiri, agar tidak menimpa jalur 1), near, far, dark }
   function balCab(c, W3, x0, steps, o) {
     const tex = balTex(), T = tex.width, TM = 1.4, sc = TM / T, crest = 1.65, toe = 2.75, drop = 0.32, off = o.off || (() => 0), ok = o.ok || (() => true), fl = o.floor === undefined ? -99 : o.floor, near = o.near || 60;
-    const pt = c.createPattern(tex, 'repeat'), L = (d, l) => Math.max(fl, off(d) + l), far = [];
-    for (let i = steps.length - 2; i >= 0; i--) { const a = steps[i], b = steps[i + 1]; if (!ok((a + b) / 2)) continue;
-      const pr = [W3(a, L(a, -toe), -drop), W3(a, L(a, -crest), 0), W3(a, L(a, crest), 0), W3(a, L(a, toe), -drop), W3(b, L(b, toe), -drop), W3(b, L(b, crest), 0), W3(b, L(b, -crest), 0), W3(b, L(b, -toe), -drop)]; if (pr.some((q) => !q)) continue;
-      c.beginPath(); c.moveTo(pr[0].x, pr[0].y); for (let k = 1; k < 8; k++) c.lineTo(pr[k].x, pr[k].y); c.closePath();
-      if (a > near) { c.fillStyle = o.far; c.fill(); continue; }
-      c.fillStyle = o.base; c.fill();
-      const P0 = W3(a, off(a), 0), P1 = W3(a, off(a) + 1, 0), P2 = W3(b, off(b), 0);
-      if (P0 && P1 && P2) { const ex = { x: (P1.x - P0.x) * sc, y: (P1.y - P0.y) * sc }, ey = { x: (P2.x - P0.x) / (b - a) * sc, y: (P2.y - P0.y) / (b - a) * sc }, z = x0 + a;
-        pt.setTransform(new DOMMatrix([ex.x, ex.y, ey.x, ey.y, P0.x - (z / sc) * ey.x, P0.y - (z / sc) * ey.y])); c.fillStyle = pt; c.fill(); }
-      if (o.dark > 0.01) { c.fillStyle = `rgba(30,30,42,${o.dark.toFixed(3)})`; c.fill(); }
-      // bahu miring digelapkan (menghadap samping)
-      c.fillStyle = 'rgba(30,24,20,0.3)';
-      for (const [u, v, w, x] of [[0, 1, 6, 7], [2, 3, 4, 5]]) { if (Math.abs(pr[u].x - pr[v].x) < 0.5 && Math.abs(pr[w].x - pr[x].x) < 0.5) continue; c.beginPath(); c.moveTo(pr[u].x, pr[u].y); c.lineTo(pr[v].x, pr[v].y); c.lineTo(pr[w].x, pr[w].y); c.lineTo(pr[x].x, pr[x].y); c.closePath(); c.fill(); }
+    const pt = c.createPattern(tex, 'repeat'), L = (d, l) => Math.max(fl, off(d) + l), runs = []; let run = null;
+    const cut = () => { if (run && run.length > 1) runs.push(run); run = null; };
+    for (let i = steps.length - 2; i >= 0; i--) { const a = steps[i], b = steps[i + 1]; if (!ok((a + b) / 2)) { cut(); continue; }
+      const bb = b + Math.min(0.06, (b - a) * 0.08); // tepi jauh irisan sedikit menumpang irisan sebelumnya: tanpa garis sambungan
+      const pr = [W3(a, L(a, -toe), -drop), W3(a, L(a, -crest), 0), W3(a, L(a, crest), 0), W3(a, L(a, toe), -drop), W3(bb, L(bb, toe), -drop), W3(bb, L(bb, crest), 0), W3(bb, L(bb, -crest), 0), W3(bb, L(bb, -toe), -drop)]; if (pr.some((q) => !q)) { cut(); continue; }
+      if (!run) run = [b]; run.push(a);
+      if (a > near) { c.beginPath(); c.moveTo(pr[0].x, pr[0].y); for (let k = 1; k < 8; k++) c.lineTo(pr[k].x, pr[k].y); c.closePath(); c.fillStyle = o.far; c.fill(); continue; }
+      // puncak datar & kedua bahu miring dipetakan masing-masing pada bidangnya sendiri: batu di bahu ikut diam di dunia
+      // (bila bahu memakai pemetaan bidang tanah datar, teksturnya tampak meluncur maju bersama kereta)
+      const sl = drop / (toe - crest);
+      for (const [q, lr, l1, h1] of [[[1, 2, 5, 6], -crest, crest, 0], [[0, 1, 6, 7], -crest, -crest - 1, -sl], [[2, 3, 4, 5], crest, crest + 1, -sl]]) {
+        const A = pr[q[0]], B = pr[q[1]], C = pr[q[2]], D = pr[q[3]]; if (Math.abs(B.x - A.x) + Math.abs(C.x - D.x) < 0.3) continue;
+        c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.lineTo(C.x, C.y); c.lineTo(D.x, D.y); c.closePath(); c.fillStyle = o.base; c.fill();
+        const P0 = W3(a, off(a) + lr, 0), P1 = W3(a, off(a) + l1, h1), P2 = W3(b, off(b) + lr, 0); if (!P0 || !P1 || !P2) continue;
+        const dl = l1 - lr, El = { x: (P1.x - P0.x) / dl, y: (P1.y - P0.y) / dl }, Oc = { x: P0.x - lr * El.x, y: P0.y - lr * El.y }; // titik sumbu jalur pada bidang ini
+        const ex = { x: El.x * sc, y: El.y * sc }, ey = { x: (P2.x - P0.x) / (b - a) * sc, y: (P2.y - P0.y) / (b - a) * sc }, z = x0 + a;
+        pt.setTransform(new DOMMatrix([ex.x, ex.y, ey.x, ey.y, Oc.x - (z / sc) * ey.x, Oc.y - (z / sc) * ey.y])); c.fillStyle = pt; c.fill(); }
     }
-    void far;
+    cut();
+    // bahu miring & redup senja/malam: satu bidang utuh per rentang (bukan per irisan) — lapis tembus pandang tidak menumpuk di sambungan irisan
+    // yang terpaku ke kamera sehingga tidak tampak garis gelap yang ikut melaju bersama kereta
+    const band = (ds, l0, h0, l1, h1) => { c.beginPath(); let ok2 = true; ds.forEach((d, k) => { const q = W3(d, L(d, l0), h0); if (!q) { ok2 = false; return; } k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); }); for (let k = ds.length - 1; k >= 0; k--) { const q = W3(ds[k], L(ds[k], l1), h1); if (!q) { ok2 = false; break; } c.lineTo(q.x, q.y); } c.closePath(); return ok2; };
+    for (const ds of runs) {
+      if (o.dark > 0.01) { const k0 = ds.findIndex((d) => d <= near), dn = k0 < 0 ? [] : ds.slice(Math.max(0, k0 - 1)); if (dn.length > 1 && band(dn, -toe, -drop, toe, -drop)) { c.fillStyle = `rgba(30,30,42,${o.dark.toFixed(3)})`; c.fill(); } }
+      const dS = ds.filter((d) => d <= 120); if (dS.length < 2) continue; c.fillStyle = 'rgba(30,24,20,0.3)';
+      if (band(dS, -crest, 0, -toe, -drop)) c.fill();
+      if (band(dS, crest, 0, toe, -drop)) c.fill();
+    }
   }
   // bantalan beton 3D (muka depan, bidang atas, tepi terkena cahaya) + kricak menimbun kakinya
   function balCabSleepers(c, W3, x0, o) {
