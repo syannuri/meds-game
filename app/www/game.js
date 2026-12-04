@@ -9184,7 +9184,13 @@
     const T = ROUTE.tunnel; if (T && st.x > T.from + 30 && st.x - TRAIN_LEN < T.to) k = Math.max(k, 0.4);
     return k;
   }
-  function render(dtReal) { renderCore(dtReal); bloom(ctx, bloomK()); }
+  // satu galat gambar tidak boleh menghentikan permainan: frame itu dilewati, status kanvas dipulihkan, frame berikutnya tetap jalan
+  const RENDER_ERRS = new Set();
+  function render(dtReal) {
+    try { renderCore(dtReal); bloom(ctx, bloomK()); }
+    catch (e) { const m = String(e && e.message || e); if (!RENDER_ERRS.has(m) && RENDER_ERRS.size < 20) { RENDER_ERRS.add(m); console.error('render', e); }
+      try { if (ctx.reset) ctx.reset(); else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none'; } } catch (e2) { /* abaikan */ } }
+  }
   function renderCore(dtReal) {
     const C = CLR(), st0 = S || idleState;
     if (SHW() && !C && !MIS.rain) { renderShower(dtReal, st0); return; }
@@ -11518,7 +11524,7 @@
   const balTexSide = () => balTile('side', 128, 320, 1.6, 3.4, BAL_PAL, '#6a6259'); // tampak samping (muka atas)
   const balTexSideD = () => balTile('sideD', 128, 320, 1.6, 3.4, BAL_PAL.map((q) => mix(q, '#3a3028', 0.32)), '#463e35'); // lereng depan (lebih gelap)
   // pola kricak tampak samping terpaku di dunia (dipakai juga oleh jalur 2/3, sepur belok, emplasemen)
-  function balPatSide(c, V, slope) { const tex = slope ? balTexSide() : balTexSide(), T = tex.width, sx = V.ppm / 52 * (slope ? 1.3 : 1), sy = slope ? sx * 0.62 : sx * 0.42, pat = c.createPattern(slope ? balTexSideD() : tex, 'repeat');
+  function balPatSide(c, V, slope) { const tex = slope ? balTexSide() : balTexSide(), T = tex.width, sx = V.ppm / 52 * (slope ? 1.3 : 1), sy = slope ? sx * 0.62 : sx * 0.42, pat = c.createPattern(slope ? balTexSideD() : tex, 'repeat'); if (!pat) return slope ? '#5d5349' : '#958c80';
     pat.setTransform(new DOMMatrix([sx, 0, 0, sy, V.X(0) % (T * sx), V.gy])); return pat; }
 
   // ---- tampak samping jalur utama: muka atas kricak (dilihat miring), lereng depan, bantalan bervolume, kricak menimbun kaki bantalan, batu & rumput di kaki tanggul ----
@@ -11593,7 +11599,7 @@
       const sl = drop / (toe - crest);
       for (const [q, lr, l1, h1] of [[[1, 2, 5, 6], -crest, crest, 0], [[0, 1, 6, 7], -crest, -crest - 1, -sl], [[2, 3, 4, 5], crest, crest + 1, -sl]]) {
         const A = pr[q[0]], B = pr[q[1]], C = pr[q[2]], D = pr[q[3]]; if (Math.abs(B.x - A.x) + Math.abs(C.x - D.x) < 0.3) continue;
-        c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.lineTo(C.x, C.y); c.lineTo(D.x, D.y); c.closePath(); c.fillStyle = o.base; c.fill();
+        c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.lineTo(C.x, C.y); c.lineTo(D.x, D.y); c.closePath(); c.fillStyle = o.base; c.fill(); if (!pt) continue;
         const P0 = W3(a, off(a) + lr, 0), P1 = W3(a, off(a) + l1, h1), P2 = W3(b, off(b) + lr, 0); if (!P0 || !P1 || !P2) continue;
         const dl = l1 - lr, El = { x: (P1.x - P0.x) / dl, y: (P1.y - P0.y) / dl }, Oc = { x: P0.x - lr * El.x, y: P0.y - lr * El.y }; // titik sumbu jalur pada bidang ini
         const ex = { x: El.x * sc, y: El.y * sc }, ey = { x: (P2.x - P0.x) / (b - a) * sc, y: (P2.y - P0.y) / (b - a) * sc }, z = x0 + a;
@@ -11654,7 +11660,7 @@
   function balFill(c, W3, x0, a, b, oa, ob, base, dark) {
     c.fillStyle = base; c.fill();
     const tex = balTex(), sc = 1.4 / tex.width, P0 = W3(a, oa, 0), P1 = W3(a, oa + 1, 0), P2 = W3(b, ob, 0); if (!P0 || !P1 || !P2) return;
-    if (!BAL_PT || BAL_PT.c !== c) BAL_PT = { c, pt: c.createPattern(tex, 'repeat') };
+    if (!BAL_PT || BAL_PT.c !== c || !BAL_PT.pt) BAL_PT = { c, pt: c.createPattern(tex, 'repeat') }; if (!BAL_PT.pt) return;
     const ex = { x: (P1.x - P0.x) * sc, y: (P1.y - P0.y) * sc }, ey = { x: (P2.x - P0.x) / (b - a) * sc, y: (P2.y - P0.y) / (b - a) * sc }, z = x0 + a;
     BAL_PT.pt.setTransform(new DOMMatrix([ex.x, ex.y, ey.x, ey.y, P0.x - (z / sc) * ey.x, P0.y - (z / sc) * ey.y])); c.fillStyle = BAL_PT.pt; c.fill();
     if (dark > 0.01) { c.fillStyle = `rgba(30,30,42,${dark.toFixed(3)})`; c.fill(); }
@@ -14323,8 +14329,8 @@
     const keep = { W, H, N_COACH, CAR_LEN, MIS, LOCO_FORCE, NEO_PAL_FORCE };
     W = cw; H = ch; N_COACH = pk.n; CAR_LEN = carL; LOCO_FORCE = pk.loco === 'cakra' ? null : pk.loco; if (pk.freight) MIS = MISSIONS['2-1']; NEO_PAL_FORCE = pk.pal || NEO_PAL_DEF; // kereta parkir tidak ikut livery pemain
     try { drawTrain(VV); } catch (e) { /* sprite opsional */ } finally { W = keep.W; H = keep.H; N_COACH = keep.N_COACH; CAR_LEN = keep.CAR_LEN; MIS = keep.MIS; LOCO_FORCE = keep.LOCO_FORCE; NEO_PAL_FORCE = keep.NEO_PAL_FORCE; }
-    let out = cv; if (pk.flip) { out = document.createElement('canvas'); out.width = cw; out.height = ch; const o = out.getContext('2d'); o.translate(cw, 0); o.scale(-1, 1); o.drawImage(cv, 0, 0); }
-    if (Object.keys(YARD_SPRS).length > 8) for (const k in YARD_SPRS) delete YARD_SPRS[k];
+    let out = cv; if (pk.flip) { const fo = document.createElement('canvas'); fo.width = cw; fo.height = ch; const o = fo.getContext('2d'); if (o) { o.translate(cw, 0); o.scale(-1, 1); o.drawImage(cv, 0, 0); out = fo; freeCv(cv); } }
+    if (Object.keys(YARD_SPRS).length > 8) { const keepL = new Set(Object.values(yardSprite.last || {})); for (const k in YARD_SPRS) { if (!keepL.has(YARD_SPRS[k])) freeCv(YARD_SPRS[k].cv); delete YARD_SPRS[k]; } } // memori kanvas lama dilepas (kecuali cadangan saat zoom)
     YARD_SPRS[key] = { cv: out, SP, gy: gyS, nose: pk.flip ? pad * SP : noseX, len: TL }; (yardSprite.last || (yardSprite.last = {}))[[pk.loco, pk.n, !!pk.freight, night, pq].join('|')] = YARD_SPRS[key]; return YARD_SPRS[key];
   }
   // sumber cahaya depo di layar (tampak samping): lampu sorot tiang, jendela gedung dipo; kekuatan mengikuti gelapnya subuh
@@ -14671,17 +14677,20 @@
   // sprite yang ada cukup diskalakan (mulus, tanpa sentakan), lalu dibuat ulang setajam layar sekali setelah zoom diam
   const ZOOMING = () => Math.abs(CINE.v) > 0.004 || Math.abs((CINE.want || 1) - CINE.s) > 0.012;
   const KILAT_SPRS = {};
+  // lepas memori kanvas segera (iOS Safari membatasi total memori kanvas; kanvas lama yang menunggu GC bisa membuat getContext gagal)
+  const freeCv = (cv) => { try { if (cv) { cv.width = 0; cv.height = 0; } } catch (e) { /* abaikan */ } };
   function kilatSprite(V) {
     const night = !!(V && (V.night || V.p < 0.14)), pk = V ? Math.round(clamp(V.p, 0, 1) * 5) / 5 : 0.6;
     // resolusi sprite = piksel perangkat per meter di layar (tidak diperbesar → tetap tajam di layar HP resolusi tinggi)
     const KD = ROUTE.double.kilat, dev = V && V.c ? V.ppm * 1.04 * Math.max(1, Math.abs(V.c.getTransform().a)) : 22, SPq = clamp(Math.ceil(dev / 4) * 4, 20, 44), litW = night || !!(V && V.lit), key = night + '|' + litW + '|' + pk + '|' + SPq + '|' + (KD.loco || 'hst');
     if (KILAT_SPRS[key]) return KILAT_SPRS[key];
     { const base = key.replace(/\|\d+\|([^|]*)$/, '|$1'), L = kilatSprite.last; if (L && L.base === base && ZOOMING()) return L.spr; }
-    for (const k in KILAT_SPRS) delete KILAT_SPRS[k]; // hanya satu suasana aktif dalam satu waktu
+    for (const k in KILAT_SPRS) { freeCv(KILAT_SPRS[k].cv); delete KILAT_SPRS[k]; } // hanya satu suasana aktif dalam satu waktu; memori kanvas lama dilepas
+    try {
     const SP = SPq, n = ROUTE.double.kilat.cars || 6, TL = LOCO_LEN + n * (COACH_LEN + GAP), pad = 3;
     const cw = Math.ceil((TL + GAP + LOCO_LEN + pad * 2) * SP), ch = Math.ceil(10.5 * SP), gyS = Math.round(9 * SP);
     const mk = (noText) => {
-      const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const c = cv.getContext('2d'); if (noText) c.fillText = () => {}; // tulisan tercermin tak terbaca: dilewati
+      const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const c = cv.getContext('2d'); if (!c) throw new Error('kanvas sprite gagal'); if (noText) c.fillText = () => {}; // tulisan tercermin tak terbaca: dilewati
       const noseX = cw - pad * SP;
       // tanpa cahaya tepi/kilau terpanggang: arah matahari ditambahkan dinamis tiap frame (sprite dicerminkan)
       const V = { c, ppm: SP, gy: gyS, X: (wx) => noseX + wx * SP, st: { x: 0, doors: 'closed', aboard: litW ? 40 : 0, spin: 0, carDyn: null }, p: pk, storm: false, tf: 2, camX: 0,
@@ -14690,12 +14699,14 @@
       try { drawTrain(V); } catch (e) { /* sprite opsional */ } finally { W = kw; H = kh; N_COACH = keep; LOCO_FORCE = null; LIVERY_FORCE = null; }
       return { cv, noseX };
     };
-    const A = mk(true), B = mk(false), out = document.createElement('canvas'); out.width = cw; out.height = ch; const o = out.getContext('2d');
+    const A = mk(true), B = mk(false), out = document.createElement('canvas'); out.width = cw; out.height = ch; const o = out.getContext('2d'); if (!o) { freeCv(A.cv); freeCv(B.cv); throw new Error('kanvas sprite gagal'); }
     o.save(); o.translate(cw, 0); o.scale(-1, 1); o.drawImage(A.cv, 0, 0); o.restore();
     const sx0 = B.noseX - (LOCO_LEN + 0.4) * SP, sw = (LOCO_LEN + 0.4 + pad) * SP; // kabin belakang (menghadap kanan, tulisan terbaca)
     o.drawImage(B.cv, sx0, 0, sw, ch, pad * SP + (TL + GAP - 0.4) * SP, 0, sw, ch);
     if ((KD.loco || 'hst') === 'hst2') tailGangway(o, pad * SP + (TL - 0.15) * SP, (GAP + 0.1) * SP, gyS, SP, night); // Garuda: sambungan berlipat sewarna badan ke kabin ekor
+    freeCv(A.cv); freeCv(B.cv); // kanvas sementara (badan & kabin ekor) tidak dipakai lagi
     KILAT_SPRS[key] = { cv: out, SP, gy: gyS, nose: pad * SP }; kilatSprite.last = { base: key.replace(/\|\d+\|([^|]*)$/, '|$1'), spr: KILAT_SPRS[key] }; return KILAT_SPRS[key];
+    } catch (e) { kilatSprite.last = null; return null; } // memori kanvas penuh: lewati Kilat di frame ini, coba lagi nanti (jangan sampai game berhenti)
   }
   // pantulan sinar di badan Kilat (tampilan samping): pita kilau matahari yang bergeser saat rangkaian melaju, garis cahaya
   // di tepi atap, kilatan di sambungan panel yang menyala saat melintasi arah matahari, bayangan lembut di badan bawah, kilau bintang di moncong
@@ -14771,7 +14782,7 @@
   }
   function drawKilatOne(V, K) {
     const { c, ppm, gy, X } = V, len = kilatLen(), x0 = X(K.x), x1 = X(K.x + len); if (x1 < -60 || x0 > W + 60) return;
-    const spr = kilatSprite(V), sc = ppm * 1.04 / spr.SP, yb = gy + DBL_K * kO(K)(K.x + len / 2) * ppm, blur = clamp((K.v + (V.st.v || 0) - 45) / 50, 0, 0.85); // < ~160 km/h gabungan: tajam tanpa bayangan ganda
+    const spr = kilatSprite(V); if (!spr) return; const sc = ppm * 1.04 / spr.SP, yb = gy + DBL_K * kO(K)(K.x + len / 2) * ppm, blur = clamp((K.v + (V.st.v || 0) - 45) / 50, 0, 0.85); // < ~160 km/h gabungan: tajam tanpa bayangan ganda
     const dx = x0 - spr.nose * sc, dy = yb - spr.gy * sc, w = spr.cv.width * sc, h = spr.cv.height * sc, sl = kilatSlices(V, K, spr, len);
     c.save();
     if (!REDUCE_MOTION && blur > 0.05) { c.globalAlpha = 0.16 * blur; blitKilat(c, spr, sl, dx + 1.2 * ppm * blur, dy, sc); c.globalAlpha = 0.28 * blur; blitKilat(c, spr, sl, dx + 0.6 * ppm * blur, dy, sc); } // kabur gerak: melaju berlawanan sangat cepat
@@ -14790,9 +14801,10 @@
   const GARUDA_SPRS = {};
   function garudaSprite(V, u) {
     const pk = Math.round(clamp(V.p, 0, 1) * 5) / 5, night = !!(V.night || V.p < 0.14), litW = night || !!V.lit, dev = u * Math.max(1, Math.abs(V.c.getTransform().a)), SP = clamp(Math.ceil(dev / 4) * 4, 16, 40), key = night + '|' + litW + '|' + pk + '|' + SP;
-    if (GARUDA_SPRS[key]) return GARUDA_SPRS[key]; { const L = garudaSprite.last; if (L && L.base === night + '|' + litW + '|' + pk && ZOOMING()) return L.spr; } for (const kk in GARUDA_SPRS) delete GARUDA_SPRS[kk];
+    if (GARUDA_SPRS[key]) return GARUDA_SPRS[key]; { const L = garudaSprite.last; if (L && L.base === night + '|' + litW + '|' + pk && ZOOMING()) return L.spr; } for (const kk in GARUDA_SPRS) { freeCv(GARUDA_SPRS[kk].cv); delete GARUDA_SPRS[kk]; }
+    try {
     const n = 5, TL = LOCO_LEN + n * (COACH_LEN + GAP), pad = 3, cw = Math.ceil((TL + GAP + LOCO_LEN + pad * 2 + 1) * SP), ch = Math.ceil(10.5 * SP), gyS = Math.round(9 * SP);
-    const mk = (noText) => { const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const c = cv.getContext('2d'); if (noText) c.fillText = () => {};
+    const mk = (noText) => { const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const c = cv.getContext('2d'); if (!c) throw new Error('kanvas sprite gagal'); if (noText) c.fillText = () => {};
       const noseX = cw - pad * SP; // moncong di kanan; ruang di kiri untuk kabin ekor
       // sprite netral (tanpa cahaya tepi/kilau terpanggang); cahaya matahari ditambahkan dinamis tiap frame di garudaGloss
       const VV = { c, ppm: SP, gy: gyS, X: (wx) => noseX + wx * SP, st: { x: 0, doors: 'closed', aboard: litW ? 30 : 12, spin: 0, carDyn: null }, p: pk, storm: false, tf: 2, camX: 0,
@@ -14805,7 +14817,9 @@
     // kabin ekor: salinan lokomotif dicerminkan (tanpa tulisan) dipasang di belakang gerbong terakhir
     const sx0 = B.noseX - (LOCO_LEN + 0.4) * SP, sw = (LOCO_LEN + 0.4 + pad) * SP, tailX = A.noseX - (TL + GAP) * SP;
     o.save(); o.translate(tailX + (0.4 + GAP) * SP, 0); o.scale(-1, 1); o.drawImage(B.cv, sx0, 0, sw, ch, 0, 0, sw, ch); o.restore(); // kabin ekor menyambung di BELAKANG gerbong terakhir (tidak menimpanya), moncong ke kiri
+    freeCv(B.cv); // salinan kabin ekor sudah ditempel ke sprite utama
     GARUDA_SPRS[key] = { cv: A.cv, SP, gy: gyS, nose: A.noseX, tail: tailX + (GAP - LOCO_LEN) * SP }; garudaSprite.last = { base: night + '|' + litW + '|' + pk, spr: GARUDA_SPRS[key] }; return GARUDA_SPRS[key];
+    } catch (e) { garudaSprite.last = null; return null; } // memori kanvas penuh: lewati Garuda di frame ini
   }
   // cahaya dinamis Garuda (sumber sama dengan Agraveda: V.rim/rimA, skyTone, posisi matahari): langit & tanah terpantul,
   // sisi hangat dekat matahari & teduh menjauh, pita kilau yang menyapu badan saat melaju, cahaya tepi atap, kilatan sambungan
@@ -14879,7 +14893,7 @@
     }
     const sd = st && st.side; if (!sd) return;
     // Garuda menapak rel di atas lantai jalur layang (sprite tajam, kabin di kedua ujung)
-    const spr = garudaSprite(V, u), sc = u / spr.SP, nx = X(sd.x), gdx = nx - spr.nose * sc, gdy = base - spr.gy * sc, gw = spr.cv.width * sc, gh = spr.cv.height * sc, ybG = gdy + spr.gy * sc;
+    const spr = garudaSprite(V, u); if (!spr) return; const sc = u / spr.SP, nx = X(sd.x), gdx = nx - spr.nose * sc, gdy = base - spr.gy * sc, gw = spr.cv.width * sc, gh = spr.cv.height * sc, ybG = gdy + spr.gy * sc;
     c.save(); c.globalAlpha = 1; c.drawImage(spr.cv, gdx, gdy, gw, gh);
     garudaGloss(V, spr, gdx, gdy, gw, gh, ybG - 6.1 * u, ybG - 0.3 * u, u, gdx + spr.tail * sc, nx + 2 * u);
     c.restore();
