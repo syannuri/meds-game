@@ -20,7 +20,7 @@ const server = http.createServer((q, r) => {
   let ids = null;
   for (const view of ['side', 'cab']) {
     const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2 });
-    const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+    const errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && /^render/.test(m.text())) errs.push(m.text()); }); // galat gambar yang ditangkap loop tetap dihitung gagal
     await page.addInitScript((v) => { try { localStorage.setItem('rn.lang', 'id'); localStorage.setItem('rn.tutSkip', '1'); localStorage.setItem('rn.view', v); } catch (e) {} }, view);
     await page.goto(url); await page.waitForFunction(() => window.__rn && window.__rn.mode === 'title', null, { timeout: 20000 });
     await page.waitForTimeout(1500);
