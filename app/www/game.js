@@ -5718,7 +5718,7 @@
       if (deck || inTun) quad(W3(a, -2.3, 0), W3(a, 2.3, 0), W3(b, 2.3, 0), W3(b, -2.3, 0), col);
     }
     // balas kricak bertekstur (terpaku di dunia), bahu menurun di kiri-kanan; di jembatan/terowongan tetap lantai/balas datar
-    const BOPT = { base: mix(mix('#857d73', '#938b81', p), '#2a2830', balN), far: mix(mix('#867e74', '#958d83', p), '#2a2830', balN), dark: balN, near: GFX.fx > 1 ? 32 : 60 };
+    const BOPT = { base: mix(balAvg(), '#1e1e2a', balN), far: mix(balAvg(), '#1e1e2a', balN), dark: balN, near: GFX.fx > 1 ? 32 : 60 };
     if (!inTun) balCab(c, W3, x0, steps, { ...BOPT, ok: (d) => !brAt(d) });
     const ROPT = { camO: PO0 - SEAT, night, dark: night ? 0 : balN * 0.8, wet: MIS.rain && !inTun, range: GFX.fx > 1 ? 14 : 28 };
     const slp = 0.65, SLPT = mix(mix('#8c877e', '#a7a297', p), '#2a2830', balN * 0.85), SLPF = mix(mix('#5f5a53', '#75706a', p), '#2a2830', balN * 0.85);
@@ -11512,6 +11512,9 @@
   }
   const BAL_PAL = ['#8e877e', '#9d968c', '#857e76', '#a8a197', '#8d8c8c', '#98918a', '#7f7972', '#a29d95', '#928f8b', '#aca59b'];
   const balTex = () => balTile('main', 256, 560, 5, 10, BAL_PAL, '#5a544c'); // kokpit: 1 ubin = 1,4 m
+  // warna rata-rata ubin kricak: dipakai untuk balas jauh agar batas tekstur dekat/jauh tidak terlihat (batas itu terpaku ke kamera)
+  let BAL_AVG = null;
+  const balAvg = () => { if (BAL_AVG) return BAL_AVG; try { const t = balTex(), d = t.getContext('2d').getImageData(0, 0, t.width, t.height).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 16) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const n = d.length / 16; BAL_AVG = `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)})`; } catch (e) { BAL_AVG = '#857e75'; } return BAL_AVG; };
   const balTexSide = () => balTile('side', 128, 320, 1.6, 3.4, BAL_PAL, '#6a6259'); // tampak samping (muka atas)
   const balTexSideD = () => balTile('sideD', 128, 320, 1.6, 3.4, BAL_PAL.map((q) => mix(q, '#3a3028', 0.32)), '#463e35'); // lereng depan (lebih gelap)
   // pola kricak tampak samping terpaku di dunia (dipakai juga oleh jalur 2/3, sepur belok, emplasemen)
@@ -11602,7 +11605,7 @@
     const band = (ds, l0, h0, l1, h1) => { c.beginPath(); let ok2 = true; ds.forEach((d, k) => { const q = W3(d, L(d, l0), h0); if (!q) { ok2 = false; return; } k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); }); for (let k = ds.length - 1; k >= 0; k--) { const q = W3(ds[k], L(ds[k], l1), h1); if (!q) { ok2 = false; break; } c.lineTo(q.x, q.y); } c.closePath(); return ok2; };
     for (const ds of runs) {
       if (o.dark > 0.01) { const k0 = ds.findIndex((d) => d <= near), dn = k0 < 0 ? [] : ds.slice(Math.max(0, k0 - 1)); if (dn.length > 1 && band(dn, -toe, -drop, toe, -drop)) { c.fillStyle = `rgba(30,30,42,${o.dark.toFixed(3)})`; c.fill(); } }
-      const dS = ds.filter((d) => d <= 120); if (dS.length < 2) continue; c.fillStyle = 'rgba(30,24,20,0.3)';
+      const dS = ds; if (dS.length < 2) continue; c.fillStyle = 'rgba(30,24,20,0.3)';
       if (band(dS, -crest, 0, -toe, -drop)) c.fill();
       if (band(dS, crest, 0, toe, -drop)) c.fill();
     }
@@ -11610,10 +11613,13 @@
   // bantalan beton 3D (muka depan, bidang atas, tepi terkena cahaya) + kricak menimbun kakinya
   function balCabSleepers(c, W3, x0, o) {
     const off = o.off || (() => 0), ok = o.ok || (() => true), fl = o.floor === undefined ? -99 : o.floor, slp = 0.65, top = o.top, front = o.front, crib = o.crib !== false;
-    for (let wd = Math.floor((x0 + (o.range || 60)) / slp) * slp; wd > x0 + 1.4; wd -= slp) { const d = wd - x0; if (!ok(d)) continue; const of = off(d), l0 = Math.max(fl - 0.02, of - 1.3), l1 = of + 1.3; if (l1 <= l0) continue; const odd = Math.floor(wd / slp) % 7 === 0;
+    const R = o.range || 60;
+    for (let wd = Math.floor((x0 + R) / slp) * slp; wd > x0 + 1.4; wd -= slp) { const d = wd - x0; if (!ok(d)) continue; const of = off(d), l0 = Math.max(fl - 0.02, of - 1.3), l1 = of + 1.3; if (l1 <= l0) continue; const odd = Math.floor(wd / slp) % 7 === 0;
       const t0 = W3(d - 0.12, l0, 0.05), t1 = W3(d - 0.12, l1, 0.05), t2 = W3(d + 0.12, l1, 0.05), t3 = W3(d + 0.12, l0, 0.05), f0 = W3(d - 0.12, l0, -0.04), f1 = W3(d - 0.12, l1, -0.04); if (!t0 || !t1 || !t2 || !t3 || !f0 || !f1) continue;
-      c.fillStyle = front; c.beginPath(); c.moveTo(f0.x, f0.y); c.lineTo(f1.x, f1.y); c.lineTo(t1.x, t1.y); c.lineTo(t0.x, t0.y); c.closePath(); c.fill();
-      c.fillStyle = odd ? mix(top, '#ffffff', 0.08) : top; c.beginPath(); c.moveTo(t0.x, t0.y); c.lineTo(t1.x, t1.y); c.lineTo(t2.x, t2.y); c.lineTo(t3.x, t3.y); c.closePath(); c.fill();
+      // memudar mendekati batas jarak gambar (tidak ada tepi tegas yang terpaku ke kamera & ikut melaju); muka depan yang gelap hanya di dekat
+      const fa = clamp((R - d) / 18, 0, 1), ff = fa * clamp((34 - d) / 16, 0, 1);
+      if (ff > 0.02) { c.globalAlpha = ff; c.fillStyle = front; c.beginPath(); c.moveTo(f0.x, f0.y); c.lineTo(f1.x, f1.y); c.lineTo(t1.x, t1.y); c.lineTo(t0.x, t0.y); c.closePath(); c.fill(); }
+      c.globalAlpha = fa; c.fillStyle = odd ? mix(top, '#ffffff', 0.08) : top; c.beginPath(); c.moveTo(t0.x, t0.y); c.lineTo(t1.x, t1.y); c.lineTo(t2.x, t2.y); c.lineTo(t3.x, t3.y); c.closePath(); c.fill(); c.globalAlpha = 1;
       if (d < 22) { c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = Math.max(0.6, 0.012 * t0.k); c.beginPath(); c.moveTo(t0.x, t0.y); c.lineTo(t1.x, t1.y); c.stroke();
         if (crib && !(o.skipCrib && o.skipCrib(d))) for (let q = 0; q < 10; q++) { const lat = of - 1.4 + q * 0.31 + hash(wd * 3 + q) * 0.12; if (lat < fl) continue; const st = W3(d - 0.16 - hash(wd + q) * 0.05, lat, -0.01); if (!st) continue; const r = (0.035 + 0.03 * hash(wd * 7 + q)) * st.k; c.fillStyle = o.cribCol ? o.cribCol[q % o.cribCol.length] : BAL_PAL[Math.floor(hash(wd * 5 + q * 1.3) * BAL_PAL.length)]; c.beginPath(); c.moveTo(st.x - r, st.y); c.lineTo(st.x - r * 0.3, st.y - r * 0.7); c.lineTo(st.x + r * 0.8, st.y - r * 0.5); c.lineTo(st.x + r, st.y + r * 0.2); c.closePath(); c.fill(); } } }
   }
