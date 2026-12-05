@@ -5553,6 +5553,248 @@
     if (DC) { const T = finalStation().sched || 3000, u = clamp(clock / (T * 1.05), 0, 1), e = u * u * (3 - 2 * u); return DC.from + (DC.to - DC.from) * e; }
     return MIS.golden ? clamp(0.62 - clock / 40000, 0.5, 0.62) : MIS.day ? 1 : MIS.dusk ? clamp(0.6 - clock / 20000, 0.46, 0.6) : clamp(clock / 1500, 0, 1);
   }
+  // ---- terowongan: bukit 3D berlapis, galian tebing, dinding sayap, mulut klasik/modern, isi terowongan & sorot lampu ----
+  // pencahayaan per bidang: ambien (langit / dalam terowongan) + sorot lampu kereta (menerangi isi terowongan sebelum masuk & luar sebelum keluar)
+  const TUN_FLORA = {
+    karst: { f: [[64, 98, 56], [50, 82, 48], [82, 112, 62]], rock: [168, 164, 152], strata: [120, 116, 108], hill: [70, 102, 60] },
+    jati: { f: [[104, 112, 60], [86, 98, 52], [122, 124, 70]], rock: [150, 118, 88], strata: [112, 86, 64], hill: [92, 104, 58] },
+    hutan: { f: [[38, 78, 50], [30, 64, 42], [52, 94, 58]], rock: [112, 108, 100], strata: [80, 78, 72], hill: [40, 76, 50] },
+    pakis: { f: [[56, 96, 50], [44, 80, 44], [74, 116, 58]], rock: [104, 96, 92], strata: [70, 64, 62], hill: [54, 92, 52] },
+  };
+  const tunFlora = (T) => TUN_FLORA[T.flora || { 'ALAS ROBAN': 'jati', HALIMUN: 'hutan', BARISAN: 'pakis' }[T.name] || 'karst'];
+  const tRgb = (a, al) => (al === undefined ? `rgb(${a[0] | 0},${a[1] | 0},${a[2] | 0})` : `rgba(${a[0] | 0},${a[1] | 0},${a[2] | 0},${al})`);
+  const tMix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const TUN_I = (d) => smooth(1.5, 11, d) * (0.55 * Math.exp(-d / 80) + 0.45 * Math.exp(-(((d - 24) / 18) ** 2)));
+  const TUN_HMAX = 36, TUN_LATS = [-210, -165, -130, -104, -84, -68, -55, -45, -37, -30, -24, -19, -15, -12, -9, -6, -3, 0, 3, 6, 9, 12, 15, 19, 24, 30, 37, 45, 55, 68, 84, 104, 130, 165, 210];
+  // geometri & cahaya bersama (kokpit & samping)
+  function tunGeo(T) {
+    const TF = T.from, TT = T.to, DB = !!ROUTE.double, CC = DB ? 2.3 : 0, TS = DB ? 1.62 : 1, FW = (T.modern ? 11 : 9.5) * TS;
+    const env = (wd) => (wd < TF ? smooth(TF - 120, TF + 8, wd) : wd > TT ? 1 - smooth(TT - 8, TT + 120, wd) : 1);
+    const hillH = (wd, lat) => { const L = lat - CC, n = 0.1 * Math.sin(lat * 0.06 + wd * 0.013) + 0.07 * Math.sin(lat * 0.17 - wd * 0.031) + 0.04 * Math.sin(lat * 0.41 + wd * 0.07);
+      return TUN_HMAX * env(wd) * (0.62 + 0.38 * Math.exp(-((L / 75) ** 2))) * (1 + n) * Math.exp(-(Math.max(0, Math.abs(L) - 120) ** 2) / 9000); };
+    const cutW = (wd) => (wd >= TF && wd <= TT ? 0 : FW + (wd < TF ? TF - wd : wd - TT) * 0.07);
+    const cutWm = (wd) => FW + (wd < TF ? TF - wd : wd > TT ? wd - TT : 0) * 0.07;
+    const cutH = (wd) => Math.max(2.2, 11.5 - (wd < TF ? TF - wd : wd - TT) * 0.13);
+    return { TF, TT, CC, TS, FW, env, hillH, cutW, cutWm, cutH, FL: tunFlora(T) };
+  }
+  // K: { c, W3, x0, T, night, storm, twl, on, bc, inTun, sky() }
+  function tunCab(K) {
+    const { c, W3, x0, T } = K, G = tunGeo(T), { TF, TT, CC, TS, FW, hillH, cutW, cutWm, cutH, FL } = G, OUT = -1e9, MOD = !!T.modern;
+    const P3 = (wd, o, h) => W3(wd - x0, o, h);
+    const fin = K.inTun; // di dalam: tidak ada lapis malam/petang setelah ini → warna akhir
+    const twl = K.twl || 0;
+    const ambOut = K.night ? (fin ? [0.13, 0.16, 0.27] : [0.42, 0.47, 0.62]) : K.storm ? (fin ? [0.5, 0.53, 0.58] : [0.78, 0.8, 0.84]) : fin ? tMix([1, 1, 1], [0.6, 0.47, 0.5], twl) : [1, 1, 1];
+    const lum = K.night ? 0.15 : K.storm ? 0.5 : 1 - 0.55 * twl;
+    const ambAt = (wd) => { if (wd > TF && wd < TT) { const dm = Math.min(wd - TF, TT - wd); const v = 0.03 + lum * 0.85 * Math.exp(-dm / 7); let lamp = 0;
+        if (MOD) lamp = 0.04; else { const q = (((wd - TF - 20) % 40) + 40) % 40, dd = Math.min(q, 40 - q); lamp = 0.26 * Math.exp(-dd * dd / 26); }
+        return [v + lamp * 1.25, v + lamp * 0.95, v * 1.05 + lamp * 0.6]; } return ambOut; };
+    const BG = fin ? 0.65 : 1; // di dalam: jalur utama juga menambah pendar sorot di lantai & dinding
+    const beam = (d, lat, h) => { if (!K.on || d < 0.5) return 0; const w = 1.8 + 0.09 * d, l = lat - K.bc; return BG * 1.45 * TUN_I(d) * Math.exp(-((l / (w * 1.7)) ** 2)) * Math.exp(-Math.max(0, h - 1.2) / (2 + 0.15 * d)) + 0.1 * TUN_I(d); };
+    const LC = [1.25, 1.08, 0.82];
+    const lit = (b, d, lat, h, wd, nob) => { const a = ambAt(wd), e = nob ? 0 : beam(d, lat, h); return [Math.min(255, b[0] * (a[0] + e * LC[0])), Math.min(255, b[1] * (a[1] + e * LC[1])), Math.min(255, b[2] * (a[2] + e * LC[2]))]; };
+    const shade = (b, d, lat, h, wd, nob) => tRgb(lit(b, d, lat, h, wd, nob));
+    const fillPts = (pts, col) => { if (pts.some((q) => !q)) return false; c.fillStyle = col; c.beginPath(); pts.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.closePath(); c.fill(); return true; };
+    const pathPts = (pts) => { pts.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.closePath(); };
+    const kAt = (d) => { const q = W3(d, CC, 0); return q ? q.k : 0; };
+    const profile = (wd) => { const cw = cutW(wd), out = [];
+      if (!cw) { for (const L of TUN_LATS) out.push([CC + L, hillH(wd, CC + L)]); return out; }
+      const ch = cutH(wd), bl = Math.min(ch, hillH(wd, CC - cw)), br = Math.min(ch, hillH(wd, CC + cw)), bat = 0.22, sh = 1.6;
+      for (const L of TUN_LATS) if (L < -(cw + bl * bat + sh * 2)) out.push([CC + L, Math.max(bl, hillH(wd, CC + L))]);
+      out.push([CC - cw - bl * bat - sh, bl + 0.3]); out.push([CC - cw - bl * bat, bl]); out.push([CC - cw, 0]); out.push([CC + cw, 0]); out.push([CC + cw + br * bat, br]); out.push([CC + cw + br * bat + sh, br + 0.3]);
+      for (const L of TUN_LATS) if (L > cw + br * bat + sh * 2) out.push([CC + L, Math.max(br, hillH(wd, CC + L))]);
+      return out; };
+    // pohon (di punggung bukit & di galian)
+    const tree = (d, lat, h0, r, wd, hs, onHill) => {
+      const q = W3(d, lat, h0 + r * 0.8); if (!q) return; const k = q.k, R = r * k; if (R < 0.6 || q.x < -R * 1.6 || q.x > W + R * 1.6 || q.y < -R * 2) return; const cols = FL.f, nob = onHill && d > 25;
+      if (FL === TUN_FLORA.pakis && hs > 0.7) { const b = W3(d, lat, h0 - 1), t2 = W3(d, lat, h0 + r * 1.2); if (!b || !t2) return; c.strokeStyle = shade([70, 56, 44], d, lat, h0, wd, nob); c.lineWidth = Math.max(1, 0.25 * k); c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(t2.x, t2.y); c.stroke();
+        c.strokeStyle = shade(cols[2], d, lat, h0 + r, wd, nob); c.lineWidth = Math.max(1, 0.18 * k); for (let j = 0; j < 7; j++) { const a = -Math.PI * (0.05 + j / 7 * 0.9); c.beginPath(); c.moveTo(t2.x, t2.y); c.quadraticCurveTo(t2.x + Math.cos(a) * R * 0.8, t2.y + Math.sin(a) * R * 0.6, t2.x + Math.cos(a) * R * 1.3, t2.y + Math.sin(a) * R * 0.2 + R * 0.4); c.stroke(); } return; }
+      if (!onHill || d < 40) { const b = W3(d, lat, onHill ? h0 - 1 : 0), t2 = W3(d, lat, h0 + r * 0.5); if (b && t2) { c.strokeStyle = shade(FL === TUN_FLORA.jati ? [118, 98, 80] : [78, 62, 50], d, lat, 1.5, wd, nob); c.lineWidth = Math.max(1, 0.4 * k); c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(t2.x, t2.y); c.stroke(); } }
+      const flat = FL === TUN_FLORA.jati ? 0.55 : 0.8;
+      for (let j = 0; j < 4; j++) { const ox = (hash(hs * 9 + j) - 0.5) * 1.3, oy = (hash(hs * 5 + j * 2) - 0.3) * 0.7, rr = R * (0.55 + 0.25 * hash(hs + j * 3));
+        c.fillStyle = shade(cols[j % 3], d, lat, h0 + r * (0.6 + oy), wd, nob); c.beginPath(); c.ellipse(q.x + ox * R, q.y - oy * R * flat, rr, rr * flat, 0, 0, 7); c.fill(); }
+      if (lum > 0.7 && R > 3) { c.fillStyle = 'rgba(255,250,210,0.13)'; c.beginPath(); c.ellipse(q.x - R * 0.25, q.y - R * 0.3, R * 0.45, R * 0.3 * flat, 0, 0, 7); c.fill(); }
+      if (FL === TUN_FLORA.hutan && R > 2) { c.strokeStyle = shade([40, 82, 46], d, lat, h0, wd, nob); c.lineWidth = Math.max(0.6, 0.06 * k); for (let j = 0; j < 3; j++) { const x = q.x + (hash(hs * 3 + j) - 0.5) * R; c.beginPath(); c.moveTo(x, q.y); c.lineTo(x + 1, q.y + R * (0.8 + hash(j + hs))); c.stroke(); } }
+    };
+    // satu irisan bukit: siluet + singkapan batu + tajuk pohon di punggungnya
+    const curtain = (wd) => {
+      const d = wd - x0; if (d < 1) return; const pr = profile(wd);
+      const pts = [P3(wd, CC - 260, 0), ...pr.map(([l, h]) => P3(wd, l, h)), P3(wd, CC + 260, 0)];
+      if (!fillPts(pts, shade(tMix(FL.hill, FL.f[1], hash(wd * 0.37) * 0.5), d, 40, 10, OUT, true))) return;
+      const rk = FL === TUN_FLORA.karst ? 0.55 : 0.2;
+      for (let i = 0; i < pr.length - 1; i++) { const [l0, h0] = pr[i], [l1, h1] = pr[i + 1]; if (h0 < 3 || h1 < 3 || Math.abs(l0 - CC) < FW + 2 || hash(wd * 1.7 + l0) > rk) continue;
+        const q0 = P3(wd, l0, h0 - 0.5), q1 = P3(wd, l1, h1 - 0.5), q2 = P3(wd, l0 + (l1 - l0) * 0.7, Math.min(h0, h1) - 4 - hash(l0 + wd) * 4), q3 = P3(wd, l0 + (l1 - l0) * 0.25, Math.min(h0, h1) - 3); if (!fillPts([q0, q1, q2, q3], shade(FL.rock, d, 40, 10, OUT, true))) continue;
+        c.strokeStyle = shade(FL.strata, d, 40, 10, OUT, true); c.lineWidth = 1; c.beginPath(); c.moveTo((q0.x + q3.x) / 2, (q0.y + q3.y) / 2); c.lineTo(q1.x + (q2.x - q1.x) * 0.4, q1.y + (q2.y - q1.y) * 0.4); c.stroke(); }
+      const stp = d < 60 ? 5 : d < 160 ? 9 : Math.max(16, d * 0.07), cwd = cutW(wd);
+      for (let i = 0; i < pr.length - 1; i++) { const [l0, h0] = pr[i], [l1, h1] = pr[i + 1], span = Math.abs(l1 - l0); if ((h0 < 1.5 && h1 < 1.5) || Math.abs((l0 + l1) / 2 - CC) < cwd + 1) continue;
+        for (let s2 = 0; s2 < span; s2 += stp) { const t = s2 / span, l = l0 + (l1 - l0) * t, h = h0 + (h1 - h0) * t, hs = hash(l * 0.7 + wd * 1.3); if (hs < 0.25) continue;
+          tree(d, l, h - 1.2, Math.min(2.4 + hs * 3.2, 1.2 + d * 0.12), wd > TF && wd < TT ? OUT : wd, hs, true); } }
+    };
+    // tebing batu galian di kiri-kanan (a dekat, b jauh)
+    const cutWalls = (a, b) => { const da = a - x0; if (da < 1) return;
+      for (const sg of [-1, 1]) { const ca = cutW(a), cb = cutW(b); if (!ca || !cb) continue;
+        const ha = Math.min(cutH(a), hillH(a, CC + sg * ca)), hb = Math.min(cutH(b), hillH(b, CC + sg * cb));
+        const A0 = P3(a, CC + sg * ca, 0), A1 = P3(a, CC + sg * (ca + ha * 0.22), ha), B1 = P3(b, CC + sg * (cb + hb * 0.22), hb), B0 = P3(b, CC + sg * cb, 0);
+        if (!fillPts([A0, A1, B1, B0], shade(FL.rock.map((v) => v * (sg < 0 ? 0.72 : 0.86)), da, sg * ca, ha * 0.4, a))) continue;
+        c.strokeStyle = shade(FL.strata, da, sg * ca, 2, a); c.lineWidth = Math.max(0.6, 0.04 * A0.k);
+        for (let f = 0.22; f < 0.95; f += 0.24) { const p = P3(a, CC + sg * (ca + ha * 0.22 * f), ha * f), q = P3(b, CC + sg * (cb + hb * 0.22 * (f * 0.9 + 0.05)), hb * (f * 0.9 + 0.05)); if (p && q) { c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke(); } }
+        if (da < 160) { c.strokeStyle = 'rgba(20,18,16,0.28)'; for (let j = 0; j < 4; j++) { const t = hash(a * 1.9 + j * 3 + sg), w2 = a + (b - a) * t, cw2 = ca + (cb - ca) * t, hh = ha + (hb - ha) * t, p = P3(w2, CC + sg * cw2, 0.3), q = P3(w2, CC + sg * (cw2 + hh * 0.2), hh * (0.6 + 0.4 * hash(j + a))); if (p && q) { c.beginPath(); c.moveTo(p.x, p.y); c.lineTo((p.x + q.x) / 2 + (hash(j * 7 + a) - 0.5) * 0.4 * p.k, (p.y + q.y) / 2); c.lineTo(q.x, q.y); c.stroke(); } } }
+        if (da < 120) for (let j = 0; j < 3; j++) { const t = hash(a * 3 + j + sg), w2 = a + (b - a) * t, hh = ha + (hb - ha) * t, cw2 = ca + (cb - ca) * t, q = P3(w2, CC + sg * (cw2 + hh * 0.22), hh); if (!q) continue; const r = (0.8 + hash(a + j) * 1.2) * q.k; c.fillStyle = shade(FL.f[j % 3], w2 - x0, sg * cw2, hh, w2); c.beginPath(); c.ellipse(q.x, q.y, r * 1.4, r * 0.8, 0, 0, 7); c.fill(); }
+        const p0 = P3(a, CC + sg * (ca - 0.9), 0.01), p1 = P3(b, CC + sg * (cb - 0.9), 0.01); if (p0 && p1) { c.strokeStyle = shade([60, 58, 54], da, sg * ca, 0, a); c.lineWidth = Math.max(1, 0.12 * p0.k); c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.stroke(); } } };
+    // dinding sayap di mulut: batu kali berlapis (klasik) / beton berbekisting (modern)
+    const wingWalls = (mouth, dir) => { const L = 24, n = 6;
+      for (let i = n - 1; i >= 0; i--) { const ii = dir < 0 ? i : n - 1 - i, w0 = mouth + dir * L * ii / n, w1 = mouth + dir * L * (ii + 1) / n, near = Math.max(Math.min(w0, w1), x0 + 1), far = Math.max(w0, w1); if (far - x0 < 1.2 || far <= near) continue;
+        const hw = (w) => (MOD ? 11.5 : 10.4) + (2.0 - (MOD ? 11.5 : 10.4)) * Math.abs(w - mouth) / L;
+        for (const sg of [-1, 1]) { const cn = cutWm(near) - 0.05, cf = cutWm(far) - 0.05, wmid = (near + far) / 2, dmid = wmid - x0;
+          const q = [P3(near, CC + sg * cn, 0), P3(near, CC + sg * cn, hw(near)), P3(far, CC + sg * cf, hw(far)), P3(far, CC + sg * cf, 0)]; if (q.some((p) => !p)) continue;
+          fillPts(q, shade((MOD ? [176, 172, 164] : [138, 126, 108]).map((v) => v * (sg < 0 ? 0.86 : 1)), dmid, sg * cn, 3, wmid));
+          c.save(); c.beginPath(); pathPts(q); c.clip();
+          if (!MOD) { c.strokeStyle = 'rgba(30,24,18,0.32)'; c.lineWidth = Math.max(0.5, 0.025 * q[0].k);
+            for (let h = 0.55; h < 10.5; h += 0.55) { const a = P3(near, CC + sg * cn, h), b = P3(far, CC + sg * cf, h); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+              if (q[0].k > 6) for (let w = near + ((h / 0.55) % 2) * 0.5; w < far; w += 1.0) { const a2 = P3(w, CC + sg * cutWm(w), h), b2 = P3(w, CC + sg * cutWm(w), h - 0.55); if (a2 && b2) { c.beginPath(); c.moveTo(a2.x, a2.y); c.lineTo(b2.x, b2.y); c.stroke(); } } }
+            fillPts([P3(near, CC + sg * cn, 0), P3(near, CC + sg * cn, 1.2), P3(far, CC + sg * cf, 1.2), P3(far, CC + sg * cf, 0)], 'rgba(70,96,50,0.25)');
+          } else { c.strokeStyle = 'rgba(60,60,64,0.18)'; c.lineWidth = Math.max(0.5, 0.02 * q[0].k);
+            for (let w = Math.ceil(near / 3) * 3; w < far; w += 3) { const a2 = P3(w, CC + sg * cutWm(w), 0), b2 = P3(w, CC + sg * cutWm(w), hw(w)); if (a2 && b2) { c.beginPath(); c.moveTo(a2.x, a2.y); c.lineTo(b2.x, b2.y); c.stroke(); } }
+            for (let w = Math.ceil(near / 4) * 4 + 2; w < far; w += 4) { const p = P3(w, CC + sg * cutWm(w), 1.0); if (p) { c.fillStyle = 'rgba(20,20,22,0.55)'; c.beginPath(); c.arc(p.x, p.y, Math.max(0.6, 0.08 * p.k), 0, 7); c.fill(); } } }
+          c.restore();
+          const t0 = P3(near, CC + sg * cn, hw(near)), t1 = P3(far, CC + sg * cf, hw(far)); if (t0 && t1) { c.strokeStyle = shade(MOD ? [214, 210, 202] : [176, 166, 148], dmid, sg * cn, 8, wmid); c.lineWidth = Math.max(1, 0.28 * t0.k); c.beginPath(); c.moveTo(t0.x, t0.y); c.lineTo(t1.x, t1.y); c.stroke(); } } } };
+    const bush = (w, lat, hs) => { const d = w - x0, q = W3(d, lat, 0.4); if (!q) return; const r = (0.5 + hs * 0.6) * q.k; for (let j = 0; j < 3; j++) { c.fillStyle = shade(FL.f[j], d, lat, 0.6, w); c.beginPath(); c.ellipse(q.x + (j - 1) * r * 0.6, q.y - (j % 2) * r * 0.3, r, r * 0.7, 0, 0, 7); c.fill(); } };
+    // tabung terowongan: lantai, lining, detail, rel (opsional; di dalam rel digambar oleh jalur utama)
+    const RW0 = 4.3, RH = 7.0, SPL = 3.2, NR = 14, RWt = RW0 * TS;
+    const ring = () => { const pts = [[CC - RWt, 0]]; for (let k = 0; k <= NR; k++) { const a = Math.PI * k / NR; pts.push([CC - Math.cos(a) * RWt, SPL + Math.sin(a) * (RH - SPL)]); } pts.push([CC + RWt, 0]); return pts; };
+    const RING = ring();
+    const tube = (w0, w1, cap, withTrack) => {
+      const ws = []; for (let d = Math.max(1, w0 - x0); d < w1 - x0; d += Math.max(1.2, d * 0.07)) ws.push(x0 + d); ws.push(w1);
+      if (cap !== null) { const pts = RING.map(([l, h]) => P3(w1, l, h)); if (!pts.some((q) => !q)) {
+        if (cap) { const top = pts[Math.floor(pts.length / 2)], g = c.createLinearGradient(0, top.y, 0, pts[0].y); g.addColorStop(0, tRgb(tMix([8, 10, 16], [200, 214, 222], lum))); g.addColorStop(1, tRgb(tMix([6, 8, 8], [180, 200, 170], lum))); c.fillStyle = g; } else c.fillStyle = '#020203';
+        c.beginPath(); pathPts(pts); c.fill(); } }
+      for (let i = ws.length - 2; i >= 0; i--) { const a = ws[i], b = ws[i + 1], dm = (a + b) / 2 - x0, wm = (a + b) / 2;
+        const flc = shade(MOD ? [112, 112, 110] : [78, 72, 66], dm, K.bc, 0, wm);
+        if (withTrack) fillPts([P3(a, CC - RWt, 0), P3(a, CC + RWt, 0), P3(b, CC + RWt, 0), P3(b, CC - RWt, 0)], flc);
+        else { const t0 = Math.min(...K.tracks) - 2.25, t1 = Math.max(...K.tracks) + 2.25, fb = MOD ? [92, 92, 90] : [62, 58, 54]; fillPts([P3(a, CC - RWt, 0), P3(a, t0, 0), P3(b, t0, 0), P3(b, CC - RWt, 0)], shade(fb, dm, (CC - RWt + t0) / 2, 0, wm)); fillPts([P3(a, t1, 0), P3(a, CC + RWt, 0), P3(b, CC + RWt, 0), P3(b, t1, 0)], shade(fb, dm, (CC + RWt + t1) / 2, 0, wm)); } // di dalam: lantai tengah & rel milik jalur utama
+        for (let k = 0; k < RING.length - 1; k++) { const lm = (RING[k][0] + RING[k + 1][0]) / 2, hm = (RING[k][1] + RING[k + 1][1]) / 2, top = hm > 5.6;
+          const base = MOD ? (top ? [140, 140, 138] : [160, 158, 152]) : top ? [58, 52, 48] : [92, 80, 70]; // klasik: langit-langit menghitam jelaga uap
+          const q = [P3(a, RING[k][0], RING[k][1]), P3(a, RING[k + 1][0], RING[k + 1][1]), P3(b, RING[k + 1][0], RING[k + 1][1]), P3(b, RING[k][0], RING[k][1])]; if (q.some((p) => !p)) continue;
+          const col = shade(base, dm, lm, hm, wm); c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 0.8; c.beginPath(); pathPts(q); c.fill(); c.stroke(); }
+        const seg = MOD ? 1.8 : 6;
+        for (let w = Math.ceil(a / seg) * seg; w < b; w += seg) { if (w - x0 < 1) continue; const R = RING.map(([l, h]) => P3(w, l, h)); if (R.some((p) => !p)) continue; c.strokeStyle = MOD ? 'rgba(0,0,0,0.16)' : 'rgba(20,12,8,0.38)'; c.lineWidth = Math.max(0.6, (MOD ? 0.025 : 0.07) * R[0].k); c.beginPath(); R.slice(1, -1).forEach((p, j) => (j ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.stroke(); }
+        if (!MOD) { // ceruk petugas tiap 25 m bergantian, lampu dinding kuning tiap 40 m
+          for (let w = Math.ceil(a / 25) * 25; w < b; w += 25) { if (w < TF + 3 || w > TT - 3) continue; const sg = Math.round(w / 25) % 2 ? 1 : -1, l = CC + sg * RWt * 0.995, q = [P3(w, l, 0), P3(w, l, 2.1), P3(w + 1.4, l, 2.1), P3(w + 1.4, l, 0)]; fillPts(q, shade([24, 20, 18], w - x0, sg * RWt, 1, w)); const ar = P3(w + 0.7, l, 2.4); if (ar && q[1] && q[2]) { c.fillStyle = shade([24, 20, 18], w - x0, sg * RWt, 2, w); c.beginPath(); c.ellipse(ar.x, (q[1].y + q[2].y) / 2, Math.abs(q[2].x - q[1].x) / 2 + 0.5, Math.max(1, 0.3 * ar.k), 0, Math.PI, 0); c.fill(); } }
+          for (let w = Math.ceil((a - TF - 20) / 40) * 40 + TF + 20; w < b; w += 40) { const p = P3(w, CC - RWt * 0.97, 4.0); if (!p) continue; const r = Math.max(1.2, 0.13 * p.k); c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 9); g.addColorStop(0, 'rgba(255,190,110,0.45)'); g.addColorStop(1, 'rgba(255,190,110,0)'); c.fillStyle = g; c.fillRect(p.x - r * 9, p.y - r * 9, r * 18, r * 18); c.restore(); c.fillStyle = '#ffd690'; c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fill(); }
+        } else { // rak kabel, bibir jalur evakuasi, lampu LED, papan jarak
+          for (const sg of [-1, 1]) { const l = CC + sg * RWt * 0.985, t0 = P3(a, l, 1.5), t1 = P3(b, l, 1.5); if (t0 && t1) { c.strokeStyle = shade([60, 62, 66], dm, sg * RWt, 1.5, wm); c.lineWidth = Math.max(1, 0.12 * t0.k); c.beginPath(); c.moveTo(t0.x, t0.y); c.lineTo(t1.x, t1.y); c.stroke(); }
+            const c0 = P3(a, CC + sg * (RWt - 0.9), 0.7), c1 = P3(b, CC + sg * (RWt - 0.9), 0.7); if (c0 && c1) { c.strokeStyle = shade([150, 150, 146], dm, sg * RWt, 0.7, wm); c.lineWidth = Math.max(1, 0.1 * c0.k); c.beginPath(); c.moveTo(c0.x, c0.y); c.lineTo(c1.x, c1.y); c.stroke(); } }
+          for (let w = Math.ceil(a / 12) * 12; w < b; w += 12) for (const sg of [-1, 1]) { const p = P3(w, CC + sg * RWt * 0.93, 5.3); if (!p) continue; const r = Math.max(0.8, 0.09 * p.k); c.fillStyle = 'rgba(235,245,255,0.85)'; c.fillRect(p.x - r * 2, p.y - r * 0.5, r * 4, r); c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 7); g.addColorStop(0, 'rgba(200,225,255,0.22)'); g.addColorStop(1, 'rgba(200,225,255,0)'); c.fillStyle = g; c.fillRect(p.x - r * 7, p.y - r * 7, r * 14, r * 14); c.restore(); }
+          for (let w = Math.ceil(a / 50) * 50; w < b; w += 50) { const p = P3(w, CC - RWt * 0.985, 2.6); if (!p || p.k < 3 || w < TF + 10 || w > TT - 10) continue; const s = 0.45 * p.k; c.fillStyle = shade([230, 230, 225], w - x0, -RWt, 2.6, w); c.fillRect(p.x - s, p.y - s * 0.6, s * 2, s * 1.2); c.fillStyle = '#1b1d22'; c.font = `800 ${Math.max(5, s * 0.8)}px "Big Shoulders Display",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(Math.round((w - TF) / 50) * 50), p.x, p.y); c.textAlign = 'start'; c.textBaseline = 'alphabetic'; } }
+        if (withTrack) for (const tl of K.tracks) trackSlice(a, b, tl, true); }
+    };
+    // jalur rel sederhana (lubang masuk dari luar & pemandangan luar dari dalam)
+    const trackSlice = (a, b, tl, inT) => { const dm = (a + b) / 2 - x0, wm = (a + b) / 2;
+      if (inT && MOD) fillPts([P3(a, tl - 1.5, 0.05), P3(a, tl + 1.5, 0.05), P3(b, tl + 1.5, 0.05), P3(b, tl - 1.5, 0.05)], shade([140, 138, 134], dm, tl, 0, wm));
+      else fillPts([P3(a, tl - 1.9, 0.02), P3(a, tl + 1.9, 0.02), P3(b, tl + 1.9, 0.02), P3(b, tl - 1.9, 0.02)], shade(inT ? [86, 80, 74] : [128, 120, 110], dm, tl, 0, wm));
+      if (dm < 80) for (let w = Math.ceil(a / 0.65) * 0.65; w < b; w += 0.65) { const d = w - x0; if (d < 1) continue; fillPts([P3(w - 0.11, tl - 1.25, 0.18), P3(w - 0.11, tl + 1.25, 0.18), P3(w + 0.11, tl + 1.25, 0.18), P3(w + 0.11, tl - 1.25, 0.18)], shade(MOD && inT ? [176, 174, 168] : [150, 144, 134], d, tl, 0.2, w)); }
+      for (const r of [-0.53, 0.53]) { const p = P3(a, tl + r, 0.17), q = P3(b, tl + r, 0.17); if (!p || !q) continue; c.strokeStyle = shade([150, 150, 156], dm, tl + r, 0.2, wm); c.lineWidth = Math.max(0.8, 0.075 * p.k); c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke();
+        const bb = beam(dm, tl + r, 0.2); if (bb > 0.02) { c.strokeStyle = `rgba(255,240,215,${Math.min(0.9, bb * 0.8).toFixed(3)})`; c.lineWidth = Math.max(0.6, 0.03 * p.k); c.beginPath(); c.moveTo(p.x, p.y - 0.02 * p.k); c.lineTo(q.x, q.y - 0.02 * q.k); c.stroke(); } } };
+    const groundBeam = (ws) => { if (!K.on) return; c.save(); c.globalCompositeOperation = 'lighter';
+      for (let i = ws.length - 2; i >= 0; i--) { const a = ws[i], b = ws[i + 1], v = TUN_I((a + b) / 2 - x0); if (v < 0.01) continue;
+        for (const [wk, al, col] of [[3.4, 0.07, '255,206,140'], [1.9, 0.16, '255,214,150'], [1, 0.5, '255,236,200']]) { const bw = (dd) => (1.8 + 0.09 * dd) * wk, a1 = P3(a, K.bc - bw(a - x0), 0.03), a2 = P3(a, K.bc + bw(a - x0), 0.03), b1 = P3(b, K.bc - bw(b - x0), 0.03), b2 = P3(b, K.bc + bw(b - x0), 0.03); if (!a1 || !a2 || !b1 || !b2) continue;
+          const A = al * v * (lum > 0.5 ? 0.6 : 1), g = c.createLinearGradient(a1.x, 0, a2.x, 0); g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(0.5, `rgba(${col},${A.toFixed(3)})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.beginPath(); c.moveTo(a1.x, a1.y); c.lineTo(a2.x, a2.y); c.lineTo(b2.x, b2.y); c.lineTo(b1.x, b1.y); c.closePath(); c.fill(); } }
+      c.restore(); };
+    const beamSpot = (d, clipFn) => { if (!K.on) return; const q = W3(d, K.bc, 1.4); if (!q) return; const inten = TUN_I(d) * 1.1 + 0.05 * smooth(0, 120, 240 - d); if (inten < 0.01) return;
+      const R = (1.8 + 0.09 * d) * 1.9 * q.k; c.save(); c.beginPath(); clipFn(); c.clip('evenodd'); c.globalCompositeOperation = 'lighter';
+      c.translate(q.x, q.y); c.scale(1, 0.75); const g = c.createRadialGradient(0, 0, 0, 0, 0, R); g.addColorStop(0, `rgba(255,226,170,${Math.min(0.75, inten * 0.8).toFixed(3)})`); g.addColorStop(0.5, `rgba(255,214,150,${Math.min(0.4, inten * 0.35).toFixed(3)})`); g.addColorStop(1, 'rgba(255,210,140,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, 7); c.fill(); c.restore(); };
+    const archPath = (d, hw, sp, r2) => { const pts = [W3(d, CC - hw, 0)]; for (let k = 0; k <= 20; k++) { const a = Math.PI * k / 20; pts.push(W3(d, CC - Math.cos(a) * hw, sp + Math.sin(a) * r2)); } pts.push(W3(d, CC + hw, 0)); return pts; };
+    // mulut klasik 1912: batu kali, batu pelengkung + batu kunci, pilaster, cornice, prasasti, rembesan, lumut, sulur
+    const portalClassic = (d) => {
+      const m = (o, h) => W3(d, CC + o, h), hw = 3.7 * TS, sp = 3.7, r2 = 3.7, wd = TF - 1;
+      const outline = [[-FW, 0], [-FW, 10.9], [-7.4, 10.9], [-7.4, 11.6], [-4.4, 11.6], [-4.4, 12.5], [4.4, 12.5], [4.4, 11.6], [7.4, 11.6], [7.4, 10.9], [FW, 10.9], [FW, 0]].map(([o, h]) => m(o, h));
+      const hole = archPath(d, hw, sp, r2); if (outline.some((q) => !q) || hole.some((q) => !q)) return;
+      const k = outline[0].k, wallPath = () => { pathPts(outline); pathPts(hole.slice().reverse()); };
+      const g = c.createLinearGradient(0, outline[5].y, 0, outline[0].y); g.addColorStop(0, shade([150, 140, 122], d, 0, 9, wd, true)); g.addColorStop(1, shade([116, 108, 94], d, 0, 1, wd, true));
+      c.fillStyle = g; c.beginPath(); wallPath(); c.fill('evenodd');
+      c.save(); c.beginPath(); wallPath(); c.clip('evenodd');
+      if (k > 1.6) { c.strokeStyle = 'rgba(34,26,18,0.35)'; c.lineWidth = Math.max(0.5, 0.03 * k);
+        for (let h = 0.5, row = 0; h < 12.5; h += 0.5, row++) { const a = m(-FW, h), b = m(FW, h); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+          if (k > 4) { c.beginPath(); for (let o = -FW + (row % 2) * 0.55 + hash(row) * 0.3; o < FW; o += 1.1 + hash(row * 7 + o) * 0.35) { const p = m(o, h), q = m(o, h - 0.5); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); } c.stroke(); } } }
+      for (let i = 0; i < 9; i++) { const o = -FW + 0.8 + hash(i * 5.3) * (FW * 2 - 1.6), t = m(o, 10.6), b2 = m(o, 10.6 - 3 - hash(i * 2.2) * 6), sw = (0.35 + hash(i) * 0.5) * k, sg2 = c.createLinearGradient(0, t.y, 0, b2.y); sg2.addColorStop(0, 'rgba(30,34,28,0.32)'); sg2.addColorStop(1, 'rgba(30,34,28,0)'); c.fillStyle = sg2; c.fillRect(t.x - sw / 2, t.y, sw, b2.y - t.y); }
+      const mg = c.createLinearGradient(0, m(0, 1.6).y, 0, m(0, 0).y); mg.addColorStop(0, 'rgba(70,100,46,0)'); mg.addColorStop(1, 'rgba(70,100,46,0.45)'); c.fillStyle = mg; c.fillRect(outline[0].x, m(0, 1.6).y, outline[11].x - outline[0].x, m(0, 0).y - m(0, 1.6).y);
+      c.restore();
+      for (const sg of [-1, 1]) { const o0 = sg * 6.0, o1 = sg * 7.3, pts = [m(o0, 0), m(o0, 10.9), m(o1, 10.9), m(o1, 0)]; fillPts(pts, shade([160, 150, 132], d, sg * 6, 5, wd, true)); c.strokeStyle = 'rgba(30,24,18,0.4)'; c.lineWidth = Math.max(0.5, 0.04 * k); c.beginPath(); pathPts(pts); c.stroke();
+        fillPts([m(o0 - sg * 0.2, 10.3), m(o0 - sg * 0.2, 10.9), m(o1 + sg * 0.2, 10.9), m(o1 + sg * 0.2, 10.3)], shade([176, 166, 148], d, sg * 6, 10, wd, true)); }
+      fillPts([m(-FW - 0.3, 10.7), m(-FW - 0.3, 11.15), m(FW + 0.3, 11.15), m(FW + 0.3, 10.7)], shade([182, 172, 154], d, 0, 11, wd, true));
+      fillPts([m(-FW, 10.45), m(-FW, 10.7), m(FW, 10.7), m(FW, 10.45)], 'rgba(20,16,12,0.35)');
+      fillPts([m(-4.6, 12.3), m(-4.6, 12.65), m(4.6, 12.65), m(4.6, 12.3)], shade([182, 172, 154], d, 0, 12, wd, true));
+      const NV = 17;
+      for (let j = 0; j < NV; j++) { const a0 = Math.PI * j / NV, a1 = Math.PI * (j + 1) / NV, key = j === (NV - 1) / 2, rOut = key ? 1.45 : 0.95, P4 = (a, r) => m(-Math.cos(a) * (hw + r), sp + Math.sin(a) * (r2 + r)), q = [P4(a0, 0), P4(a0, rOut), P4(a1, rOut), P4(a1, 0)];
+        fillPts(q, shade(key ? [196, 186, 164] : j % 2 ? [168, 158, 138] : [152, 142, 124], d, 0, 7, wd, true)); c.strokeStyle = 'rgba(30,22,16,0.5)'; c.lineWidth = Math.max(0.5, 0.035 * k); c.beginPath(); pathPts(q); c.stroke(); }
+      for (const sg of [-1, 1]) fillPts([m(sg * hw, sp - 0.4), m(sg * hw, sp), m(sg * (hw + 1.2), sp), m(sg * (hw + 1.2), sp - 0.4)], shade([180, 170, 150], d, sg * hw, sp, wd, true));
+      const pq = [m(-3.3, 9.15), m(-3.3, 10.35), m(3.3, 10.35), m(3.3, 9.15)];
+      fillPts([m(-3.45, 9.05), m(-3.45, 10.45), m(3.45, 10.45), m(3.45, 9.05)], 'rgba(40,32,24,0.7)'); fillPts(pq, shade([222, 212, 188], d, 0, 9.5, wd, true));
+      if (k > 3) { const cx2 = (pq[0].x + pq[2].x) / 2; c.fillStyle = shade([58, 46, 34], d, 0, 9.5, wd, true); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 ${Math.round(0.56 * k)}px "Cinzel", serif`; c.fillText(T.name, cx2, m(0, 9.95).y); c.font = `700 ${Math.round(0.36 * k)}px "Cinzel", serif`; c.fillText(`· ${T.year} ·`, cx2, m(0, 9.45).y); c.textAlign = 'start'; c.textBaseline = 'alphabetic'; }
+      for (let i = 0; i < 26; i++) { const sg = i % 2 ? 1 : -1, o = sg * (FW - 0.3 - hash(i * 3.3) * 3.2), h = 11.0 - hash(i * 1.9) * (3 + hash(i) * 4), p = m(o, h), r = (0.3 + hash(i * 7.1) * 0.45) * k; c.fillStyle = shade(FL.f[i % 3], d, o, h, wd, true); c.beginPath(); c.ellipse(p.x, p.y, r, r * 0.8, 0, 0, 7); c.fill(); }
+      beamSpot(d, wallPath);
+    };
+    // mulut modern: tudung bell-mouth beton ujung miring, dinding kepala, papan nama, lereng shotcrete berangkur, rambu darurat, lampu portal
+    const portalModern = (d) => {
+      const m = (o, h) => W3(d, CC + o, h), LH = 8, Rx = 5.7 * TS, Rh = 8.8, wd = TF - 1;
+      const hoodPt = (a, u, ins) => { const f = 1 + 0.13 * u * u, rx = (Rx - (ins ? 0.55 : 0)) * f, rh = (Rh - (ins ? 0.55 : 0)) * f; return P3(TF - u * LH * (1 - 0.42 * Math.sin(a)), CC - Math.cos(a) * rx, Math.sin(a) * rh); };
+      const NA = 22, US = [0, 0.25, 0.5, 0.75, 1];
+      const slope = [m(-FW, 12.6), P3(TF + 9, CC - FW - 5, 19), P3(TF + 9, CC + FW + 5, 19), m(FW, 12.6)];
+      if (fillPts(slope, shade([150, 146, 136], d + 4, 0, 14, wd, true))) { c.fillStyle = 'rgba(40,40,40,0.45)'; for (let i = 1; i < 6; i++) for (let j = 0; j <= 10; j++) { const t = i / 6, s2 = j / 10, q = P3(TF + 9 * t, CC - FW - 5 * t + (FW * 2 + 10 * t) * s2, 12.6 + 6.4 * t); if (q) { c.beginPath(); c.arc(q.x, q.y, Math.max(0.5, 0.09 * q.k), 0, 7); c.fill(); } } }
+      for (let ui = US.length - 2; ui >= 0; ui--) for (let j = 0; j < NA; j++) { const a0 = Math.PI * j / NA, a1 = Math.PI * (j + 1) / NA, u0 = US[ui], u1 = US[ui + 1], q = [hoodPt(a0, u0, 1), hoodPt(a1, u0, 1), hoodPt(a1, u1, 1), hoodPt(a0, u1, 1)]; if (q.some((p) => !p)) continue;
+        const wm = TF - (u0 + u1) / 2 * LH * 0.8, am = (a0 + a1) / 2, col = shade([150, 150, 146], wm - x0, CC - Math.cos(am) * Rx, Math.sin(am) * Rh, Math.min(wm, TF - 0.01)); c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 0.7; c.beginPath(); pathPts(q); c.fill(); c.stroke(); }
+      for (const u of [0.2, 0.5, 0.8]) { const p = hoodPt(Math.PI / 2, u, 1); if (!p) continue; const r = Math.max(0.8, 0.12 * p.k); c.fillStyle = 'rgba(240,248,255,0.9)'; c.fillRect(p.x - r * 3, p.y + r * 0.6, r * 6, r * 0.9); }
+      const hwOut = []; for (let j = 0; j <= NA; j++) hwOut.push(hoodPt(Math.PI * j / NA, 0, 0));
+      const head = [m(-FW, 0), m(-FW, 12.6), m(FW, 12.6), m(FW, 0)]; if (head.some((q) => !q) || hwOut.some((q) => !q)) return;
+      const k = head[0].k, hpath = () => { pathPts(head); const r0 = m(Rx, 0); c.moveTo(r0.x, r0.y); for (let j = NA; j >= 0; j--) c.lineTo(hwOut[j].x, hwOut[j].y); c.closePath(); };
+      const g = c.createLinearGradient(0, head[1].y, 0, head[0].y); g.addColorStop(0, shade([196, 194, 186], d, 0, 11, wd, true)); g.addColorStop(1, shade([162, 158, 150], d, 0, 1, wd, true)); c.fillStyle = g; c.beginPath(); hpath(); c.fill('evenodd');
+      c.save(); c.beginPath(); hpath(); c.clip('evenodd'); c.strokeStyle = 'rgba(70,70,74,0.16)'; c.lineWidth = Math.max(0.5, 0.02 * k);
+      for (let h = 1.25; h < 12.6; h += 1.25) { const a = m(-FW, h), b = m(FW, h); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); }
+      for (let o = -FW + 2.5; o < FW; o += 2.5) { const a = m(o, 0), b = m(o, 12.6); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); }
+      for (let i = 0; i < 6; i++) { const o = -FW + 1 + hash(i * 4.4) * (FW * 2 - 2), t = m(o, 12.3), b2 = m(o, 12.3 - 2 - hash(i) * 4), sw = (0.3 + hash(i * 3) * 0.3) * k, sg2 = c.createLinearGradient(0, t.y, 0, b2.y); sg2.addColorStop(0, 'rgba(50,50,46,0.2)'); sg2.addColorStop(1, 'rgba(50,50,46,0)'); c.fillStyle = sg2; c.fillRect(t.x - sw / 2, t.y, sw, b2.y - t.y); }
+      c.restore();
+      fillPts([m(-FW - 0.2, 12.4), m(-FW - 0.2, 12.85), m(FW + 0.2, 12.85), m(FW + 0.2, 12.4)], shade([214, 212, 204], d, 0, 12.5, wd, true));
+      const np = [m(-4.8, 10.0), m(-4.8, 11.75), m(4.8, 11.75), m(4.8, 10.0)];
+      if (fillPts(np, shade([44, 52, 60], d, 0, 11, wd, true)) && k > 2.5) { const cx2 = m(0, 0).x; c.fillStyle = '#f3f2ec'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${Math.round(0.62 * k)}px "Big Shoulders Display",sans-serif`; c.fillText(`TEROWONGAN ${T.name}`, cx2, m(0, 11.1).y); c.font = `700 ${Math.round(0.32 * k)}px "Plus Jakarta Sans",sans-serif`; c.fillStyle = '#c9ced6'; c.fillText(`${T.year}  ·  ${((TT - TF) / 1000).toFixed(2).replace('.', ',')} km`, cx2, m(0, 10.45).y); c.textAlign = 'start'; c.textBaseline = 'alphabetic'; }
+      const es = m(Rx * 1.32 + 1.5, 2.6); if (es && k > 2) { const s2 = 0.45 * k; c.fillStyle = '#1f8a4c'; c.fillRect(es.x - s2, es.y - s2 * 0.6, s2 * 2, s2 * 1.2); c.fillStyle = '#fff'; c.fillRect(es.x - s2 * 0.15, es.y - s2 * 0.4, s2 * 0.3, s2 * 0.8); c.fillRect(es.x - s2 * 0.5, es.y - s2 * 0.1, s2, s2 * 0.2); }
+      for (let ui = 0; ui < US.length - 1; ui++) for (let j = 0; j < NA; j++) { const a0 = Math.PI * j / NA, a1 = Math.PI * (j + 1) / NA, u0 = US[ui], u1 = US[ui + 1], q = [hoodPt(a0, u0, 0), hoodPt(a1, u0, 0), hoodPt(a1, u1, 0), hoodPt(a0, u1, 0)]; if (q.some((p) => !p)) continue;
+        const am = (a0 + a1) / 2, n = Math.sin(am), b0 = 150 + 60 * n * (lum > 0.6 ? 1 : 0.5) - (Math.cos(am) > 0 ? 0 : 14), col = shade([b0, b0 - 2, b0 - 8], d - (u0 + u1) * 3, CC - Math.cos(am) * Rx, n * Rh, wd, true); c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 0.7; c.beginPath(); pathPts(q); c.fill(); c.stroke(); }
+      const lipO = [], lipI = []; for (let j = 0; j <= NA; j++) { lipO.push(hoodPt(Math.PI * j / NA, 1, 0)); lipI.push(hoodPt(Math.PI * j / NA, 1, 1)); }
+      if (!lipO.some((q) => !q) && !lipI.some((q) => !q)) { c.fillStyle = shade([222, 220, 212], d - 6, 0, 6, wd, true); c.beginPath(); lipO.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); for (let j = NA; j >= 0; j--) c.lineTo(lipI[j].x, lipI[j].y); c.closePath(); c.fill(); }
+      if (lum < 0.75) for (const sg of [-1, 1]) { const p = m(sg * (FW - 1.2), 12.9); if (!p) continue; c.fillStyle = '#2a2d33'; c.fillRect(p.x - 0.4 * p.k, p.y - 0.2 * p.k, 0.8 * p.k, 0.4 * p.k); c.save(); c.globalCompositeOperation = 'lighter'; const R = 7 * p.k, g2 = c.createRadialGradient(p.x, p.y + R * 0.4, 0, p.x, p.y + R * 0.4, R); g2.addColorStop(0, 'rgba(255,236,200,0.28)'); g2.addColorStop(1, 'rgba(255,236,200,0)'); c.fillStyle = g2; c.fillRect(p.x - R, p.y - R * 0.6, R * 2, R * 2); c.restore(); c.fillStyle = '#fff6e0'; c.fillRect(p.x - 0.3 * p.k, p.y + 0.1 * p.k, 0.6 * p.k, 0.12 * p.k); }
+      beamSpot(d, () => pathPts(head));
+    };
+    const slices = []; for (let w = TF - 120; w <= TT + 120; w += 10) slices.push(w);
+    const hillItems = (lo, hi) => { const out = []; slices.forEach((w, i) => { if (w < lo || w > hi || w - x0 < 1) return; if (w !== TF && w !== TT && !((w - TF) % (w - x0 > 220 ? 30 : w > TF + 40 && w < TT - 40 ? 20 : 10))) out.push({ d: w - x0, fn: () => curtain(w) });
+        const nb = slices[i + 1]; if (nb !== undefined && (nb <= TF || w >= TT)) out.push({ d: w - x0 + 0.01, fn: () => cutWalls(Math.max(w, x0 + 1), nb) }); });
+      return out; };
+    const bushes = (w0, w1) => { const out = []; for (let w = w0; w < w1; w += 5) for (const sg of [-1, 1]) { const hs = hash(w * 1.3 + sg); if (hs < 0.45 || w - x0 < 1.5) continue; const lat = CC + sg * (cutWm(w) - 1.2 - hs * 1.5); out.push({ d: w - x0, fn: () => bush(w, lat, hs) }); } return out; };
+    return {
+      // dari luar (mendekat ke mulut masuk, atau sudah keluar): objek berurutan jarak, masuk ke antrian gambar kokpit
+      outside(items) {
+        if (x0 < TF) { if (TF - x0 > 640) return; const dP = TF - x0;
+          for (const it of hillItems(TF - 120, Math.min(TT, TF + 160))) items.push(it); // irisan bukit lebih jauh tertutup irisan di depannya
+          for (const it of bushes(TF - 120, TF - 6)) items.push(it);
+          items.push({ d: dP + 0.05, fn: () => tube(TF + 0.01, Math.min(TT, TF + 300), TT <= TF + 300 ? true : false, true) });
+          items.push({ d: dP, fn: () => (MOD ? portalModern(dP) : portalClassic(dP)) });
+          items.push({ d: dP - 0.02, fn: () => wingWalls(TF, -1) });
+        } else if (x0 >= TT && x0 < TT + 130) { for (const it of hillItems(TT, TT + 120)) items.push(it); for (const it of bushes(TT + 6, TT + 120)) items.push(it); items.push({ d: Math.max(0.5, TT + 24 - x0), fn: () => wingWalls(TT, 1) }); }
+      },
+      // di dalam: pemandangan luar terpotong lubang keluar (diterangi sorot saat gelap), lalu tabung terowongan
+      inside() {
+        const dEnd = TT - x0;
+        if (dEnd < 320) { const hole = RING.map(([l, h]) => P3(TT, l, h));
+          if (!hole.some((q) => !q)) { c.save(); c.beginPath(); pathPts(hole); c.clip();
+            K.sky(); const hz = W3(400, CC, 0), gy0 = hz ? hz.y : H * 0.45, gc = tRgb(lit(FL === TUN_FLORA.jati ? [128, 134, 76] : [92, 132, 70], 300, 50, 0, OUT, true)); c.fillStyle = gc; c.fillRect(0, gy0, W, H - gy0);
+            const its = [...hillItems(TT, TT + 120), ...bushes(TT + 6, TT + 120)];
+            its.push({ d: TT + 0.03 - x0 + 0.02, fn: () => wingWalls(TT, 1) });
+            its.push({ d: TT - x0, fn: () => { const ws = []; for (let d = dEnd; d < dEnd + 240; d += Math.max(0.8, d * 0.05)) ws.push(x0 + d); for (let i = ws.length - 2; i >= 0; i--) for (const tl of K.tracks) trackSlice(ws[i], ws[i + 1], tl, false); groundBeam(ws); } });
+            its.sort((a, b) => b.d - a.d).forEach((it) => it.fn());
+            c.restore(); } }
+        tube(x0 + 1, Math.min(TT, x0 + 300), dEnd > 300 ? false : null, false);
+        if (dEnd < 300 && lum > 0.3) { const q = W3(dEnd, CC, 3.6); if (q) { const R = 7 * q.k + 40, a = lum * (0.35 + 0.5 * smooth(300, 30, dEnd)); c.save(); c.globalCompositeOperation = 'lighter'; const g2 = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, R); g2.addColorStop(0, `rgba(255,252,240,${a.toFixed(3)})`); g2.addColorStop(0.35, `rgba(255,248,230,${(a * 0.45).toFixed(3)})`); g2.addColorStop(1, 'rgba(255,248,230,0)'); c.fillStyle = g2; c.fillRect(q.x - R, q.y - R, R * 2, R * 2); c.restore(); } }
+      },
+    };
+  }
   function drawCab(c, st, dtReal, lat) {
     const dt = Math.min(0.05, dtReal || 0.016);
     tickCrossings(st, dt);
@@ -5594,6 +5836,8 @@
 
     // ---- langit & bukit jauh (bergeser saat kereta berbelok) ----
     const Vs = { c, gy: hy, p, night, storm, camX: x0 * 0.2 + h0 * 400, ppm: 1, sunX: x0, sunPan: h0 * f };
+    const twT = night ? 0 : twiOf(dayP(st.clock)); let TUNC = null;
+    const tunK = () => TUNC || (TUNC = tunCab({ c, W3, x0, T, night, storm, twl: twT, on: night || inTun || storm || twT > 0.25, bc: PO0, inTun, tracks: DBc ? [0, DBc.o] : [0], sky: () => drawSky(Vs) }));
     if (!inTun) drawSky(Vs); else { c.fillStyle = '#07090b'; c.fillRect(0, 0, W, H); }
     const pan = h0 * f + CAB_LOOK * f; // langit & latar jauh ikut bergeser saat menoleh
     // cahaya matahari yang memantul ke objek: posisi layar matahari & kekuatannya (rendah = lebih hangat & kuat)
@@ -7448,34 +7692,11 @@
       for (let i = 0; i < 18; i++) { const sx = W * (0.15 + Math.random() * 0.7), sy = H * (0.5 + Math.random() * 0.18); c.beginPath(); c.arc(sx, sy, 1 + Math.random() * (2 + st.v), 0, 7); c.fill(); }
     }
 
-    // ---- mulut terowongan ----
-    if (T) {
-      const portal = (d, outside) => {
-        if (d < 1 || d > 540) return;
-        const hole = [];
-        for (let k = 0; k <= 16; k++) { const a = Math.PI * k / 16; const q = W3(d, TC + Math.cos(a) * 3.4 * TS, 4.6 + Math.sin(a) * 2.2); if (q) hole.push(q); }
-        const bl = W3(d, TC - 3.4 * TS, 0), br = W3(d, TC + 3.4 * TS, 0);
-        if (!bl || !br || hole.length < 3) return;
-        if (outside) {
-          const m = (o, h) => W3(d, o, h);
-          const pts = [m(-60, 0), m(-40, 14), m(-14, 22), m(0, 24), m(16, 21), m(42, 12), m(60, 0)].filter(Boolean);
-          c.fillStyle = night ? '#18241a' : mix('#3f5f37', '#4f7a43', p);
-          c.beginPath(); pts.forEach((q, k) => (k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.closePath(); c.fill();
-          if (T.modern) { // terowongan kereta cepat: tudung portal melengkung (bell-mouth) beton halus, bukan dinding kotak
-            const arch = (dd, rw, rh, h0) => { rw *= TS; const pts = [W3(dd, TC - rw, 0)]; for (let k = 0; k <= 20; k++) { const a = Math.PI * k / 20; pts.push(W3(dd, TC - Math.cos(a) * rw, h0 + Math.sin(a) * (rh - h0))); } pts.push(W3(dd, TC + rw, 0)); return pts.filter(Boolean); };
-            const outer = arch(d, 5.6, 9.2, 3.4), lip = arch(d - 0.6, 5.0, 8.4, 3.4);
-            const cg = c.createLinearGradient(0, outer[10] ? outer[10].y : 0, 0, bl.y); cg.addColorStop(0, night ? '#4a4c52' : '#d9d6cf'); cg.addColorStop(1, night ? '#2e3034' : '#a8a49b');
-            c.fillStyle = cg; c.beginPath(); outer.forEach((q, k) => (k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.closePath(); c.fill();
-            c.strokeStyle = night ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.6)'; c.lineWidth = Math.max(1, 0.12 * bl.k); c.beginPath(); lip.forEach((q, k) => (k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.stroke();
-            if (!night && SUNK > 0) { const sd = SUN.x > bl.x ? 1 : -1, hl = c.createLinearGradient(bl.x, 0, br.x, 0); hl.addColorStop(sd > 0 ? 0 : 1, 'rgba(40,40,50,0.18)'); hl.addColorStop(sd > 0 ? 1 : 0, `rgba(${sunRim},0.18)`); c.fillStyle = hl; c.beginPath(); outer.forEach((q, k) => (k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.closePath(); c.fill(); }
-          } else {
-            const fr = [m(-5, 0), m(-5, 8), m(5, 8), m(5, 0)].filter(Boolean);
-            c.fillStyle = night ? '#4c463f' : '#8a8378'; c.beginPath(); fr.forEach((q, k) => (k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.closePath(); c.fill();
-          }
-          c.fillStyle = '#050607'; c.beginPath(); c.moveTo(br.x, br.y); hole.forEach((q) => c.lineTo(q.x, q.y)); c.lineTo(bl.x, bl.y); c.closePath(); c.fill();
-          const nm = m(TC, T.modern ? 7.75 : 7.2);
-          if (nm && nm.k > 5) { c.fillStyle = '#f2ead6'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${Math.round(0.7 * nm.k)}px "Big Shoulders Display", sans-serif`; c.fillText(T.name, nm.x, nm.y); c.textAlign = 'start'; c.textBaseline = 'alphabetic'; }
-          if (ROUTE.rival) { // mulut terowongan jalan raya di samping terowongan rel: rangka beton persegi, strip peringatan, lampu natrium di dalam
+    // ---- terowongan: bukit, galian, mulut & isi terowongan (lihat tunCab) ----
+    if (T && inTun) tunK().inside(); // di dalam: pemandangan luar lewat lubang keluar + dinding tabung (lantai tengah & rel sudah digambar jalur utama)
+    if (T && !inTun) {
+      const tk = tunK(); tk.outside(items);
+      if (ROUTE.rival && x0 < T.from) { const d = T.from - x0, m = (o, h) => W3(d, o, h); if (d > 1 && d < 540) items.push({ d: Math.max(0.6, d - 13.95), fn: () => { if (ROUTE.rival) { // mulut terowongan jalan raya di samping terowongan rel: rangka beton persegi, strip peringatan, lampu natrium di dalam
             const dr = d - 14 > 1 ? d - 14 : d; const mq = (o, h) => W3(dr, o, h);
             const fr = [mq(8.6, 0), mq(8.6, 7.4), mq(19.6, 7.4), mq(19.6, 0)];
             if (fr.every(Boolean)) {
@@ -7494,38 +7715,8 @@
                 c.restore(); }
               const nq = mq(14.1, 6.3); if (nq && nq.k > 4) { c.fillStyle = '#1f6f4a'; const tw = 7.5 * nq.k, th = 0.9 * nq.k; c.fillRect(nq.x - tw / 2, nq.y - th / 2, tw, th); c.fillStyle = '#f2efe6'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${Math.round(0.5 * nq.k)}px "Plus Jakarta Sans", sans-serif`; c.fillText(`TEROWONGAN ${T.name}`, nq.x, nq.y); c.textAlign = 'start'; c.textBaseline = 'alphabetic'; }
             }
-          }
-        } else {
-          // dari dalam: hanya lubang keluar yang terang
-          const lg = c.createLinearGradient(0, hole[8].y, 0, br.y); lg.addColorStop(0, '#e9f0ea'); lg.addColorStop(1, '#a9c09a');
-          c.fillStyle = lg; c.beginPath(); c.moveTo(br.x, br.y); hole.forEach((q) => c.lineTo(q.x, q.y)); c.lineTo(bl.x, bl.y); c.closePath(); c.fill();
-        }
-      };
-      if (!inTun) { items.push({ d: T.from - x0, fn: () => portal(T.from - x0, true) }); flushItems(); } else {
-        // dinding terowongan berbentuk tabung (lengkung tapal kuda), diterangi lampu kereta: terang di dekat, gelap menjauh,
-        // sambungan segmen lining tiap 12 m; menggantikan bidang gelap datar sehingga cahaya mengikuti bentuk terowongan
-        const RW = 4.3, RH = 7.0, N = 14, dEnd = Math.min(T.to - x0, 260);
-        const ring = (d) => { const rw = RW * TS, pts = []; pts.push(W3(d, TC - rw, 0)); for (let k = 0; k <= N; k++) { const a = Math.PI * k / N; pts.push(W3(d, TC - Math.cos(a) * rw, 3.2 + Math.sin(a) * (RH - 3.2))); } pts.push(W3(d, TC + rw, 0)); return pts; };
-        const steps = []; for (let d = 1.2; d < dEnd; d += d < 30 ? 3 : d < 90 ? 6 : 12) steps.push(d); steps.push(dEnd);
-        for (let i = steps.length - 2; i >= 0; i--) {
-          const d = steps[i], e = steps[i + 1], A = ring(d), B = ring(e);
-          const lit = smooth(1.5, 16, d) * Math.exp(-d / 55) * 0.55 + 0.05, wall = night ? 0.9 : 1; // lampu sorot menerangi dinding di depan, bukan di samping kabin
-          for (let k = 0; k < A.length - 1; k++) {
-            const a0 = A[k], a1 = A[k + 1], b0 = B[k], b1 = B[k + 1]; if (!a0 || !a1 || !b0 || !b1) continue;
-            const side = k === 0 || k === A.length - 2 ? 0.75 : 1 - Math.abs(k - (A.length - 1) / 2) / A.length * 0.5; // dinding samping sedikit lebih terang dari langit-langit jauh
-            const v = Math.round(10 + 110 * lit * side * wall), col = `rgb(${v},${Math.round(v * 0.97)},${Math.round(v * 0.92)})`;
-            c.fillStyle = col; c.beginPath(); c.moveTo(a0.x, a0.y); c.lineTo(a1.x, a1.y); c.lineTo(b1.x, b1.y); c.lineTo(b0.x, b0.y); c.closePath(); c.fill();
-            c.strokeStyle = col; c.lineWidth = 1; c.stroke(); // tutup celah antialias antar keping
-          }
-        }
-        c.strokeStyle = 'rgba(0,0,0,0.35)';
-        for (let wd = Math.ceil((x0 + 2) / 12) * 12; wd < x0 + dEnd; wd += 12) { const A = ring(wd - x0).filter(Boolean); if (A.length < 3) continue; c.lineWidth = Math.max(1, 0.06 * W3(wd - x0, 0, 0).k); c.beginPath(); A.forEach((q, k) => (k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.stroke(); }
-        portal(T.to - x0, false);
-        // lampu dinding terowongan
-        for (let wd = Math.ceil(x0 / 30) * 30; wd < T.to; wd += 30) { const d = wd - x0; if (d < 8) continue; [-4.05, 4.05].forEach((o) => { const q = W3(d, TC + o * TS, 3.6); if (!q) return; const r = Math.max(1.2, 0.12 * q.k); // lampu dinding pipih menempel di lining, berpendar lembut
-          c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, r * 6); g.addColorStop(0, 'rgba(255,190,110,0.35)'); g.addColorStop(1, 'rgba(255,190,110,0)'); c.fillStyle = g; c.beginPath(); c.arc(q.x, q.y, r * 6, 0, 7); c.fill(); c.restore();
-          c.fillStyle = '#ffd59a'; c.beginPath(); c.ellipse(q.x, q.y, r * 0.7, r * 1.4, 0, 0, 7); c.fill(); }); }
-      }
+          } } }); }
+      flushItems();
     }
 
     // ---- cuaca & cahaya ----
@@ -10089,95 +10280,101 @@
   }
 
   // ---------- terowongan ----------
+  // ---- terowongan tampak samping: bukit berlapis (punggung belakang, kontur, singkapan, rumpun pohon, tajuk rapat), tebing galian,
+  // potongan dalam terowongan yang diterangi sorot lampu kereta, mulut klasik (dinding batu + prasasti) / modern (tudung bell-mouth) ----
+  function tunSideCtx(V) {
+    const T = ROUTE.tunnel, G = tunGeo(T), { c, ppm, gy, X } = V, st = V.st || S, x0 = st ? st.x : 0;
+    const tw = V.night ? 0 : twiOf(V.p), amb = V.night ? [0.4, 0.45, 0.6] : V.storm ? [0.8, 0.82, 0.86] : [1, 1, 1], lum = V.night ? 0.15 : V.storm ? 0.5 : 1 - 0.55 * tw;
+    const inT = st && st.x > G.TF - 40 && st.x - 2 < G.TT + 20, on = !!st && (V.night || V.storm || tw > 0.25 || V.tf > 0.01 || inT);
+    const ambAt = (wd) => { if (wd > G.TF && wd < G.TT) { const dm = Math.min(wd - G.TF, G.TT - wd), v = 0.05 + lum * 0.85 * Math.exp(-dm / 7); let lamp = 0;
+        if (T.modern) lamp = 0.05; else { const q = (((wd - G.TF - 20) % 40) + 40) % 40, dd = Math.min(q, 40 - q); lamp = 0.3 * Math.exp(-dd * dd / 26); }
+        return [v + lamp * 1.25, v + lamp * 0.95, v * 1.05 + lamp * 0.6]; } return amb; };
+    const beam = (d, h) => (on && d > 0.5 ? 1.3 * TUN_I(d) * Math.exp(-Math.max(0, h - 1.2) / (2 + 0.15 * d)) + 0.08 * TUN_I(d) : 0);
+    const shade = (b, wd, h, inside) => { const a = inside ? ambAt(wd) : amb, e = inside ? beam(wd - x0, h) : 0; return tRgb([Math.min(255, b[0] * (a[0] + e * 1.25)), Math.min(255, b[1] * (a[1] + e * 1.08)), Math.min(255, b[2] * (a[2] + e * 0.82))]); };
+    const Y = (h, z) => gy - h * ppm - (z || 0) * 0.34 * ppm;
+    const hsx = (w) => TUN_HMAX * 0.82 * G.env(w) * (1 + 0.08 * Math.sin(w * 0.05) + 0.05 * Math.sin(w * 0.13));
+    return { T, G, c, ppm, gy, X, x0, shade, Y, hsx, lum, on, FL: G.FL };
+  }
   function drawTunnelHill(V) {
-    const T = ROUTE.tunnel;
-    if (!T) return;
-    const { c, ppm, gy, X, p } = V;
-    const a = X(T.from - 70), b = X(T.to + 70);
-    if (b < 0 || a > W) return;
-    const peak = gy - 30 * ppm, nt = V.night;
-    c.fillStyle = nt ? '#18241c' : mix('#33503a', '#4a6e45', p);
-    c.beginPath(); c.moveTo(a, gy + 1);
-    const n = 24;
-    for (let i = 0; i <= n; i++) {
-      const t = i / n, x = lerp(a, b, t);
-      const hgt = Math.sin(t * Math.PI) ** 0.7 + 0.08 * Math.sin(t * 19) + 0.05 * Math.sin(t * 41);
-      c.lineTo(x, lerp(gy, peak, clamp(hgt, 0, 1.1)));
-    }
-    c.lineTo(b, gy + 1); c.closePath(); c.fill();
-    // batu-batu dan semak di lereng
-    c.fillStyle = nt ? '#121c15' : mix('#2a4331', '#3b5c3a', p);
-    for (let i = 0; i < 26; i++) {
-      const t = 0.08 + hash(i * 1.3) * 0.84, x = lerp(a, b, t);
-      const top = lerp(gy, peak, Math.sin(t * Math.PI) ** 0.7);
-      const y = lerp(top + 2 * ppm, gy - 2 * ppm, hash(i * 2.7));
-      c.beginPath(); c.ellipse(x, y, (1 + hash(i) * 2) * ppm, (0.7 + hash(i + 4) * 0.9) * ppm, 0, 0, 7); c.fill();
-    }
+    const T = ROUTE.tunnel; if (!T) return;
+    const K = tunSideCtx(V), { G, c, ppm, gy, X, Y, hsx, shade, FL } = K, a = G.TF - 125, b = G.TT + 125;
+    if (X(b) < -40 || X(a) > W + 40) return;
+    const sky = V.night ? [40, 50, 80] : [200, 214, 222];
+    // punggung bukit belakang: pucat, sedikit lebih tinggi
+    c.fillStyle = tRgb(tMix(tMix(FL.f[1], [0, 0, 0], V.night ? 0.55 : 0), sky, 0.3)); c.beginPath(); c.moveTo(X(a + 30), gy + 1);
+    for (let w = a + 30; w <= b - 30; w += 6) c.lineTo(X(w), Y(hsx(w - 25) * 1.18 + 3 * Math.sin(w * 0.07), 25)); c.lineTo(X(b - 30), gy + 1); c.fill();
+    // badan bukit
+    const g = c.createLinearGradient(0, Y(TUN_HMAX, 0), 0, gy); g.addColorStop(0, shade(FL.hill.map((v) => v * 0.86), 0, 20)); g.addColorStop(1, shade(FL.hill.map((v) => v * 0.55), 0, 0));
+    c.fillStyle = g; c.beginPath(); c.moveTo(X(a), gy + 1); for (let w = a; w <= b; w += 4) c.lineTo(X(w), Y(hsx(w), 6)); c.lineTo(X(b), gy + 1); c.fill();
+    // tebing galian batu berlapis di sisi jauh, menuju kedua mulut
+    for (const [w0, w1, mouth] of [[G.TF - 70, G.TF, G.TF], [G.TT, G.TT + 70, G.TT]]) { if (X(w1) < -20 || X(w0) > W + 20) continue; const hc = (w) => Math.max(0, Math.min(hsx(w) * 0.8, 11.5 - Math.abs(mouth - w) * 0.16));
+      c.fillStyle = shade(tMix(FL.rock, FL.hill, 0.55).map((v) => v * 0.72), 0, 4); c.beginPath(); c.moveTo(X(w0), Y(0, 9)); for (let w = w0; w <= w1; w += 3) c.lineTo(X(w), Y(hc(w) + 0.8, 9)); c.lineTo(X(w1), Y(0, 9)); c.fill();
+      c.strokeStyle = shade(FL.strata, 0, 3); c.lineWidth = 1; for (let f = 0.25; f < 1; f += 0.25) { c.beginPath(); for (let w = w0; w <= w1; w += 3) { const yy = Y(hc(w) * f + Math.sin(w * 0.2) * 0.3, 9); w === w0 ? c.moveTo(X(w), yy) : c.lineTo(X(w), yy); } c.stroke(); } }
+    // kontur lereng
+    c.strokeStyle = 'rgba(0,0,0,0.07)'; c.lineWidth = 1;
+    for (let f = 0.2; f < 0.95; f += 0.15) { c.beginPath(); let on0 = false; for (let w = a + 10; w <= b - 10; w += 6) { if (hsx(w) < 4) { on0 = false; continue; } const yy = Y(hsx(w) * f + Math.sin(w * 0.09 + f * 9) * 0.6, 6); on0 ? c.lineTo(X(w), yy) : c.moveTo(X(w), yy); on0 = true; } c.stroke(); }
+    const rimC = V.night ? [150, 170, 220] : [255, 250, 220];
+    // singkapan batu (karst lebih banyak) & rumpun pohon di lereng
+    for (let i = 0; i < 110; i++) { const w = a + 20 + hash(i * 1.37) * (b - a - 40), top = hsx(w); if (top < 4) continue; const hh = top * (0.12 + hash(i * 2.9) * 0.62), sx = X(w); if (sx < -40 || sx > W + 40) continue;
+      if (hash(i * 5.1) < (FL === TUN_FLORA.karst ? 0.4 : 0.18)) { const r = (1.6 + hash(i) * 2.4) * ppm, y0 = Y(hh, 6); c.fillStyle = shade(FL.rock, 0, hh); c.beginPath(); c.moveTo(sx - r, y0); c.lineTo(sx - r * 0.5, y0 - r * 0.75); c.lineTo(sx + r * 0.5, y0 - r * 0.6); c.lineTo(sx + r, y0); c.closePath(); c.fill(); c.fillStyle = 'rgba(0,0,0,0.18)'; c.beginPath(); c.moveTo(sx + r * 0.1, y0 - r * 0.65); c.lineTo(sx + r * 0.5, y0 - r * 0.6); c.lineTo(sx + r, y0); c.lineTo(sx + r * 0.2, y0); c.closePath(); c.fill(); continue; }
+      for (let j = 0; j < 3; j++) { const ww = w + (j - 1) * 2.2, R0 = (1.3 + hash(i * 3.3 + j) * 1.1) * ppm, y0 = Y(hh + hash(j + i) * 1.2, 6); c.fillStyle = shade(tMix(FL.f[j % 3], FL.hill, 0.35), 0, hh); c.beginPath(); c.ellipse(X(ww), y0, R0, R0 * 0.75, 0, 0, 7); c.fill(); c.fillStyle = tRgb(rimC, V.night ? 0.08 : 0.14); c.beginPath(); c.ellipse(X(ww) - R0 * 0.2, y0 - R0 * 0.25, R0 * 0.55, R0 * 0.35, 0, 0, 7); c.fill(); } }
+    // tajuk rapat di punggung bukit
+    for (let w = a + 6; w < b - 6; w += 2.6) { const sx = X(w); if (sx < -30 || sx > W + 30) continue; const hs = hash(w * 0.31), top = hsx(w); if (top < 1.5) continue; const R0 = (1.6 + hs * 1.6) * ppm, y0 = Y(top - 0.6 + hs * 0.8, 6);
+      c.fillStyle = shade(FL.f[Math.floor(hs * 3)], 0, top); c.beginPath(); c.ellipse(sx, y0, R0, R0 * 0.8, 0, 0, 7); c.fill(); c.fillStyle = tRgb(rimC, V.night ? 0.1 : 0.16); c.beginPath(); c.ellipse(sx - R0 * 0.2, y0 - R0 * 0.3, R0 * 0.55, R0 * 0.35, 0, 0, 7); c.fill(); }
   }
   function drawTunnelInterior(V) {
-    const T = ROUTE.tunnel;
-    if (!T) return;
-    const { c, ppm, gy, X } = V;
-    const a = X(T.from), b = X(T.to);
-    if (b < 0 || a > W) return;
-    const top = gy - 7.5 * ppm;
-    c.fillStyle = '#1c1a19'; c.fillRect(a, top, b - a, gy - top + 1.3 * ppm);
-    // lapisan bata lengkung
-    c.strokeStyle = 'rgba(120,96,78,0.35)'; c.lineWidth = Math.max(1, 0.15 * ppm);
-    for (let x = T.from + 6; x < T.to; x += 12) {
-      const sx = X(x);
-      if (sx < -20 || sx > W + 20) continue;
-      c.beginPath(); c.moveTo(sx, gy); c.lineTo(sx, top + 2 * ppm); c.quadraticCurveTo(sx + 2.5 * ppm, top, sx + 5 * ppm, top + 0.2 * ppm); c.stroke();
-    }
-    // lampu dinding
-    for (let x = T.from + 15; x < T.to; x += 25) {
-      const sx = X(x), sy = gy - 5.2 * ppm;
-      if (sx < -30 || sx > W + 30) continue;
-      const g = c.createRadialGradient(sx, sy, 0, sx, sy, 4 * ppm);
-      g.addColorStop(0, 'rgba(255,214,140,0.55)'); g.addColorStop(1, 'rgba(255,214,140,0)');
-      c.fillStyle = g; c.beginPath(); c.arc(sx, sy, 4 * ppm, 0, 7); c.fill();
-      c.fillStyle = '#ffe2a0'; c.fillRect(sx - 0.2 * ppm, sy - 0.2 * ppm, 0.4 * ppm, 0.4 * ppm);
-    }
+    const T = ROUTE.tunnel; if (!T) return;
+    const K = tunSideCtx(V), { G, c, ppm, gy, X, x0, shade } = K, MOD = !!T.modern;
+    const a = X(G.TF), b = X(G.TT); if (b < 0 || a > W) return;
+    const top = gy - 7.5 * ppm, bot = gy + 1.3 * ppm;
+    c.fillStyle = shade(MOD ? [120, 120, 118] : [96, 86, 74], G.TF + 1, 9, true); c.fillRect(a, top - 1.1 * ppm, b - a, 1.1 * ppm); // tebal lining di atas
+    // dinding jauh lining: per kolom 1,5 m, diterangi cahaya siang dari mulut, lampu dinding & sorot lampu kereta di depan moncong
+    const w0 = Math.max(G.TF, x0 + (0 - X(x0)) / ppm - 2), w1 = Math.min(G.TT, x0 + (W - X(x0)) / ppm + 2);
+    for (let w = w0; w < w1; w += 1.5) { c.fillStyle = shade(MOD ? [168, 166, 160] : [108, 96, 84], w + 0.75, 3.2, true); c.fillRect(X(w) - 0.3, top, 1.5 * ppm + 0.6, bot - top); }
+    const cg = c.createLinearGradient(0, top, 0, gy - 4.5 * ppm); cg.addColorStop(0, 'rgba(0,0,0,0.55)'); cg.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = cg; c.fillRect(a, top, b - a, 3 * ppm); // langit-langit lebih gelap (jelaga / bayang lengkung)
+    const seg = MOD ? 1.8 : 6; c.strokeStyle = MOD ? 'rgba(0,0,0,0.14)' : 'rgba(30,18,10,0.4)'; c.lineWidth = MOD ? 1 : Math.max(1, 0.2 * ppm);
+    for (let w = Math.ceil(w0 / seg) * seg; w < w1; w += seg) { const sx = X(w); c.beginPath(); c.moveTo(sx, gy); c.lineTo(sx, top + 2 * ppm); c.quadraticCurveTo(sx + 2.5 * ppm, top, sx + 5 * ppm, top + 0.2 * ppm); c.stroke(); }
+    if (!MOD) for (let w = Math.ceil(G.TF / 25) * 25; w < G.TT; w += 50) { const sx = X(w); if (sx < -20 || sx > W) continue; c.fillStyle = shade([24, 20, 18], w, 1, true); c.beginPath(); c.moveTo(sx, gy); c.lineTo(sx, gy - 1.8 * ppm); c.quadraticCurveTo(sx + 0.7 * ppm, gy - 2.5 * ppm, sx + 1.4 * ppm, gy - 1.8 * ppm); c.lineTo(sx + 1.4 * ppm, gy); c.fill(); } // ceruk petugas
+    else { c.fillStyle = shade([60, 62, 66], x0 + 20, 1.5, true); c.fillRect(a, gy - 1.55 * ppm, b - a, Math.max(1, 0.18 * ppm)); } // rak kabel
+    const lampStep = MOD ? 12 : 40, lampOff = MOD ? 0 : 20;
+    for (let w = Math.ceil((w0 - G.TF - lampOff) / lampStep) * lampStep + G.TF + lampOff; w < w1; w += lampStep) { if (w < G.TF || w > G.TT) continue; const sx = X(w), sy = gy - (MOD ? 5.3 : 4.0) * ppm, R = (MOD ? 2.2 : 4) * ppm;
+      c.save(); c.globalCompositeOperation = 'lighter'; const lg = c.createRadialGradient(sx, sy, 0, sx, sy, R); lg.addColorStop(0, MOD ? 'rgba(200,225,255,0.3)' : 'rgba(255,196,120,0.5)'); lg.addColorStop(1, 'rgba(255,196,120,0)'); c.fillStyle = lg; c.fillRect(sx - R, sy - R, R * 2, R * 2); c.restore();
+      c.fillStyle = MOD ? '#eef6ff' : '#ffd690'; c.fillRect(sx - (MOD ? 0.5 : 0.2) * ppm, sy - 0.12 * ppm, (MOD ? 1 : 0.4) * ppm, 0.24 * ppm); }
   }
   function drawTunnelPortals(V) {
-    const T = ROUTE.tunnel;
-    if (!T) return;
-    const { c, ppm, gy, X } = V;
-    [T.from, T.to].forEach((x, i) => {
-      const sx = X(x);
-      if (sx < -60 || sx > W + 60) return;
-      const w = 3 * ppm, top = gy - 10 * ppm;
-      const x0 = i === 0 ? sx - w : sx;
-      const nt = V.night; c.fillStyle = nt ? '#4a443d' : '#7d7468'; c.fillRect(x0, top, w, gy - top + 0.4 * ppm);
-      c.strokeStyle = 'rgba(40,34,30,0.45)'; c.lineWidth = 1;
-      for (let r = 1; r < 10; r++) { c.beginPath(); c.moveTo(x0, top + r * ppm); c.lineTo(x0 + w, top + r * ppm); c.stroke(); }
-      c.fillStyle = nt ? '#3a352f' : '#6a6156'; c.fillRect(x0 - 0.4 * ppm, top - 0.8 * ppm, w + 0.8 * ppm, 0.9 * ppm);
-      if (nt) { // malam: lampu sorot kecil di atas mulut terowongan menerangi dinding portal
-        const lx = i === 0 ? sx - 0.4 * ppm : sx + 0.4 * ppm, ly = top + 0.6 * ppm; c.save(); c.globalCompositeOperation = 'lighter';
-        const g = c.createRadialGradient(lx, ly, 0, lx, ly, 6 * ppm); g.addColorStop(0, 'rgba(255,196,120,0.35)'); g.addColorStop(1, 'rgba(255,196,120,0)'); c.fillStyle = g; c.fillRect(lx - 6 * ppm, ly - 6 * ppm, 12 * ppm, 12 * ppm);
-        c.restore(); c.fillStyle = '#ffe2a6'; c.fillRect(lx - 0.25 * ppm, ly - 0.15 * ppm, 0.5 * ppm, 0.3 * ppm); }
-      if (i === 0) {
-        // prasasti nama terowongan
-        c.fillStyle = nt ? '#a89f8c' : '#e9e1cf'; c.fillRect(sx - 9 * ppm, top - 3.2 * ppm, 8 * ppm, 2.2 * ppm);
-        c.fillStyle = '#2a2622'; c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.font = `800 ${Math.round(0.85 * ppm)}px "Big Shoulders Display", sans-serif`;
-        c.fillText(T.name, sx - 5 * ppm, top - 2.45 * ppm);
-        c.font = `700 ${Math.round(0.55 * ppm)}px "Plus Jakarta Sans", sans-serif`;
-        c.fillText(T.year, sx - 5 * ppm, top - 1.55 * ppm);
-        c.textAlign = 'start'; c.textBaseline = 'alphabetic';
-      }
-    });
+    const T = ROUTE.tunnel; if (!T) return;
+    const K = tunSideCtx(V), { G, c, ppm, gy, X, Y, shade, lum, FL } = K;
+    for (const [mouth, dir] of [[G.TF, -1], [G.TT, 1]]) { const sx = X(mouth); if (sx < -14 * ppm || sx > W + 14 * ppm) continue;
+      if (!T.modern) { // dinding kepala batu: tebal 2,6 m, cornice menjorok, parapet bertingkat, sulur
+        const w0 = dir < 0 ? mouth - 2.6 : mouth, w1 = dir < 0 ? mouth : mouth + 2.6, a = X(w0), b = X(w1), top = Y(12.5, 0);
+        c.fillStyle = shade([132, 122, 106], 0, 6); c.fillRect(a, Y(10.9, 0), b - a, Y(0, -3) - Y(10.9, 0));
+        c.fillStyle = shade([150, 140, 122], 0, 6); c.fillRect(a + (b - a) * 0.15, top, (b - a) * 0.7, Y(10.9, 0) - top);
+        c.strokeStyle = 'rgba(34,26,18,0.4)'; c.lineWidth = 1; for (let h = 0.5; h < 10.9; h += 0.5) { c.beginPath(); c.moveTo(a, Y(h, 0)); c.lineTo(b, Y(h, 0)); c.stroke(); }
+        c.fillStyle = shade([182, 172, 154], 0, 11); c.fillRect(a - 0.4 * ppm, Y(11.15, 0), b - a + 0.8 * ppm, 0.45 * ppm);
+        for (let i = 0; i < 10; i++) { const h = 10.6 - hash(i * 3.1 + mouth) * 6, r = (0.4 + hash(i) * 0.4) * ppm; c.fillStyle = shade(FL.f[i % 3], 0, h); c.beginPath(); c.ellipse(a + (b - a) * hash(i * 7.7), Y(h, 0), r, r * 0.8, 0, 0, 7); c.fill(); }
+        if (dir < 0) { const px = sx - 9 * ppm, py = Y(15.5, 0); c.fillStyle = 'rgba(40,32,24,0.75)'; c.fillRect(px - 0.2 * ppm, py - 0.2 * ppm, 8.4 * ppm, 2.8 * ppm); c.fillStyle = shade([222, 212, 188], 0, 12); c.fillRect(px, py, 8 * ppm, 2.4 * ppm);
+          c.fillStyle = '#3a2e22'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 ${Math.round(0.9 * ppm)}px "Cinzel",serif`; c.fillText(T.name, px + 4 * ppm, py + 0.85 * ppm); c.font = `700 ${Math.round(0.62 * ppm)}px "Cinzel",serif`; c.fillText(`· ${T.year} ·`, px + 4 * ppm, py + 1.75 * ppm); c.textAlign = 'start'; c.textBaseline = 'alphabetic'; }
+      } else { // tudung bell-mouth beton menjorok 8 m dengan ujung miring, dinding kepala di belakangnya
+        const hx0 = X(mouth), tip = X(mouth - dir * 8), tipTop = X(mouth - dir * 4.6), hb = X(mouth + dir * 1.2);
+        c.fillStyle = shade([186, 184, 176], 0, 6); c.fillRect(Math.min(hx0, hb), Y(12.6, 0), Math.abs(hb - hx0), Y(0, -3) - Y(12.6, 0));
+        const g = c.createLinearGradient(0, Y(9.8, 0), 0, Y(0, 0)); g.addColorStop(0, shade([222, 220, 212], 0, 8)); g.addColorStop(1, shade([166, 164, 156], 0, 1)); c.fillStyle = g;
+        c.beginPath(); c.moveTo(tip, Y(0, -3)); c.quadraticCurveTo(tip + (tipTop - tip) * 0.2, Y(7.5, 0), tipTop, Y(9.9, 0)); c.lineTo(hx0, Y(9.9, 0)); c.lineTo(hx0, Y(0, -3)); c.closePath(); c.fill();
+        c.strokeStyle = shade([240, 238, 232], 0, 8); c.lineWidth = Math.max(1.5, 0.25 * ppm); c.beginPath(); c.moveTo(tip, Y(0, -3)); c.quadraticCurveTo(tip + (tipTop - tip) * 0.2, Y(7.5, 0), tipTop, Y(9.9, 0)); c.stroke();
+        c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = 1; for (let h = 2; h < 9.6; h += 2) { c.beginPath(); c.moveTo(tip + (tipTop - tip) * h / 10 - dir * 2, Y(h, 0)); c.lineTo(hx0, Y(h, 0)); c.stroke(); }
+        if (dir < 0) { const px = sx - 10 * ppm, py = Y(15.3, 0); c.fillStyle = shade([44, 52, 60], 0, 12); c.fillRect(px, py, 11 * ppm, 2.2 * ppm); c.fillStyle = '#f3f2ec'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${Math.round(0.95 * ppm)}px "Big Shoulders Display",sans-serif`; c.fillText(`TEROWONGAN ${T.name}`, px + 5.5 * ppm, py + 0.85 * ppm); c.font = `700 ${Math.round(0.55 * ppm)}px "Plus Jakarta Sans",sans-serif`; c.fillStyle = '#c9ced6'; c.fillText(T.year, px + 5.5 * ppm, py + 1.65 * ppm); c.textAlign = 'start'; c.textBaseline = 'alphabetic'; }
+        if (lum < 0.75) { const lx = X(mouth + dir * 0.6), ly = Y(12.9, 0), R = 7 * ppm; c.save(); c.globalCompositeOperation = 'lighter'; const g2 = c.createRadialGradient(lx, ly + R * 0.3, 0, lx, ly + R * 0.3, R); g2.addColorStop(0, 'rgba(255,236,200,0.3)'); g2.addColorStop(1, 'rgba(255,236,200,0)'); c.fillStyle = g2; c.fillRect(lx - R, ly - R, R * 2, R * 2); c.restore(); }
+      } }
   }
   function drawTunnelDark(V) {
     if (V.tf <= 0.01) return;
     const { c, ppm, gy, X, st, tf } = V;
-    c.fillStyle = `rgba(4,5,8,${0.6 * tf})`; c.fillRect(0, 0, W, H);
+    c.fillStyle = `rgba(4,5,8,${0.38 * tf})`; c.fillRect(0, 0, W, H);
     c.save(); c.globalCompositeOperation = 'lighter';
     const lx = V.bx(st.x + 0.3), ly = gy - trainH(3.9) * ppm + V.bdy(st.x);
-    const lg = c.createRadialGradient(lx, ly, 0, lx, ly, 30 * ppm);
-    lg.addColorStop(0, `rgba(255,232,160,${0.5 * tf})`); lg.addColorStop(1, 'rgba(255,232,160,0)');
+    const lg = c.createRadialGradient(lx, ly, 0, lx, ly, 75 * ppm);
+    lg.addColorStop(0, `rgba(255,232,160,${0.42 * tf})`); lg.addColorStop(1, 'rgba(255,232,160,0)');
     c.fillStyle = lg;
-    c.beginPath(); c.moveTo(lx, ly); c.lineTo(lx + 30 * ppm, ly - 7 * ppm); c.lineTo(lx + 30 * ppm, ly + 5 * ppm); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(lx, ly); c.lineTo(lx + 75 * ppm, ly - 9 * ppm); c.lineTo(lx + 75 * ppm, ly + 4 * ppm); c.closePath(); c.fill();
     c.restore();
     drawWindowGlow(V, tf);
   }
