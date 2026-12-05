@@ -5767,7 +5767,7 @@
         // balas jalur 2 (menyatu dengan balas jalur 1 di daerah wesel), tekstur batu
         // jalur 1 (bantalan & rel) tidak ditimpa: hamparan jalur 2 dimulai di luar ujung bantalan jalur 1
         const L1 = 1.22, lo = (d) => Math.max(L1, oo(d) - 2.3);
-        balCab(c, W3, x0, steps, { ...BOPT, near: 40, off: oo, ok: okM, floor: L1 });
+        balCab(c, W3, x0, steps, { ...BOPT, near: 40, mid: 12, off: oo, ok: okM, floor: L1 });
         // bantalan beton (di daerah wesel bantalan memanjang menyangga kedua jalur)
         for (let wd = Math.floor((x0 + Math.min(b0, 140)) / slp) * slp; wd > x0 + a0; wd -= slp) { const d = wd - x0, o = oo(d), sh = o < 4.6, l0 = Math.max(L1 - 0.02, o - 1.2); if (o + 1.2 <= L1) continue; quad(W3(d - 0.12, (sh ? L1 - 0.02 : l0), -0.04), W3(d - 0.12, o + 1.2, -0.04), W3(d - 0.12, o + 1.2, 0.05), W3(d - 0.12, (sh ? L1 - 0.02 : l0), 0.05), SLPF); quad(W3(d - 0.12, (sh ? L1 - 0.02 : l0), 0.05), W3(d - 0.12, o + 1.2, 0.05), W3(d + 0.12, o + 1.2, 0.05), W3(d + 0.12, (sh ? L1 - 0.02 : l0), 0.05), SLPT); }
         // rel bervolume (badan gelap + kepala terang) seperti jalur lain, kilau kepala rel; garis tipis minimum supaya tidak putus di kejauhan
@@ -5814,10 +5814,10 @@
         // balas: lantai jembatan & terowongan tetap datar; selain itu kricak bertekstur dengan bahu menurun (dibatasi di luar ujung bantalan jalur 1)
         if (ph & 1) { for (let i = steps.length - 2; i >= 0; i--) { const a = steps[i], b = steps[i + 1]; if (!ok((a + b) / 2) || !(inTun || onB((a + b) / 2))) continue;
           const oa = O(x0 + a), ob = O(x0 + b), la = Math.max(floor, oa - 2.3), lb = Math.max(floor, ob - 2.3); if (oa + 2.3 <= floor && ob + 2.3 <= floor) continue; quad(W3(a, la, 0), W3(a, Math.max(la, oa + 2.3), 0), W3(b, Math.max(lb, ob + 2.3), 0), W3(b, lb, 0), balC((a + b) / 2)); }
-          if (!inTun) balCab(c, W3, x0, steps, { ...BOPT, near: GFX.fx > 0 ? 30 : 50, off: (d) => O(x0 + d), ok: (d) => ok(d) && !onB(d), floor }); }
+          if (!inTun) balCab(c, W3, x0, steps, { ...BOPT, near: GFX.fx > 0 ? 30 : 50, mid: 12, off: (d) => O(x0 + d), ok: (d) => ok(d) && !onB(d), floor }); }
         if (ph & 2) { if (inTun) { for (let wd = Math.floor((x0 + 60) / slp) * slp; wd > x0 + 1.4; wd -= slp) { const d = wd - x0; if (!ok(d)) continue; const o = O(wd), l0 = Math.max(floor - 0.02, o - 1.2); if (o + 1.2 <= l0) continue;
           quad(W3(d - 0.12, l0, 0.05), W3(d - 0.12, o + 1.2, 0.05), W3(d + 0.12, o + 1.2, 0.05), W3(d + 0.12, l0, 0.05), '#3a3631'); } }
-          else balCabSleepers(c, W3, x0, { top: SLPT, front: SLPF, off: (d) => O(x0 + d), ok, floor, skipCrib: onB, crib: GFX.fx < 1 }); }
+          else balCabSleepers(c, W3, x0, { top: SLPT, front: SLPF, off: (d) => O(x0 + d), ok, floor, skipCrib: onB, crib: GFX.fx < 1, range: 42 }); }
         if (ph & 4 && !inTun) relCab(c, W3, x0, steps, { ...ROPT, range: GFX.fx > 0 ? 12 : 22, off: (d) => O(x0 + d), ok });
         if (ph & 4) [-0.53, 0.53].forEach((ro) => { for (let i = 0; i < steps.length - 1; i++) { const a = steps[i], b = steps[i + 1]; if (!ok((a + b) / 2)) continue; const oa = O(x0 + a) + ro, ob = O(x0 + b) + ro;
           if (inTun) { quad(W3(a, oa - 0.04, 0.02), W3(b, ob - 0.04, 0.02), W3(b, ob - 0.035, 0.16), W3(a, oa - 0.035, 0.16), '#2a2826');
@@ -11586,20 +11586,26 @@
   // ---- kokpit: balas (irisan jarak, pola kricak dipetakan afin ke bidang tanah, bahu menurun) ----
   // o = { off(d) geser lateral sumbu jalur, ok(d) irisan dipakai?, floor (batas lateral kiri, agar tidak menimpa jalur 1), near, far, dark }
   function balCab(c, W3, x0, steps, o) {
-    const tex = balTex(), T = tex.width, TM = 1.4, sc = TM / T, crest = 1.65, toe = 2.75, drop = 0.32, off = o.off || (() => 0), ok = o.ok || (() => true), fl = o.floor === undefined ? -99 : o.floor, near = o.near || 60;
+    const tex = balTex(), T = tex.width, TM = 1.4, sc = TM / T, crest = 1.65, toe = 2.75, drop = 0.32, off = o.off || (() => 0), ok = o.ok || (() => true), fl = o.floor === undefined ? -99 : o.floor, near = o.near || 60, mid = o.mid === undefined ? 20 : o.mid;
     const pt = c.createPattern(tex, 'repeat'), L = (d, l) => Math.max(fl, off(d) + l), runs = []; let run = null;
-    const cut = () => { if (run && run.length > 1) runs.push(run); run = null; };
+    const band = (ds, l0, h0, l1, h1) => { c.beginPath(); let ok2 = true; ds.forEach((d, k) => { const q = W3(d, L(d, l0), h0); if (!q) { ok2 = false; return; } k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); }); for (let k = ds.length - 1; k >= 0; k--) { const q = W3(ds[k], L(ds[k], l1), h1); if (!q) { ok2 = false; break; } c.lineTo(q.x, q.y); } c.closePath(); return ok2; };
+    // jauh (> near): irisan berurutan digabung jadi satu poligon warna rata (bukan satu isian per irisan)
+    let fr = [];
+    const farFlush = () => { if (fr.length > 1) { c.fillStyle = o.far; if (band(fr, -toe, -drop, toe, -drop)) c.fill(); if (band(fr, -crest, 0, crest, 0)) c.fill(); } fr = []; };
+    const cut = () => { farFlush(); if (run && run.length > 1) runs.push(run); run = null; };
     for (let i = steps.length - 2; i >= 0; i--) { const a = steps[i], b = steps[i + 1]; if (!ok((a + b) / 2)) { cut(); continue; }
       const bb = b + Math.min(0.06, (b - a) * 0.08); // tepi jauh irisan sedikit menumpang irisan sebelumnya: tanpa garis sambungan
       const pr = [W3(a, L(a, -toe), -drop), W3(a, L(a, -crest), 0), W3(a, L(a, crest), 0), W3(a, L(a, toe), -drop), W3(bb, L(bb, toe), -drop), W3(bb, L(bb, crest), 0), W3(bb, L(bb, -crest), 0), W3(bb, L(bb, -toe), -drop)]; if (pr.some((q) => !q)) { cut(); continue; }
       if (!run) run = [b]; run.push(a);
-      if (a > near) { c.beginPath(); c.moveTo(pr[0].x, pr[0].y); for (let k = 1; k < 8; k++) c.lineTo(pr[k].x, pr[k].y); c.closePath(); c.fillStyle = o.far; c.fill(); continue; }
+      if (a > near) { if (!fr.length) fr.push(bb); fr.push(a); continue; }
+      farFlush();
       // puncak datar & kedua bahu miring dipetakan masing-masing pada bidangnya sendiri: batu di bahu ikut diam di dunia
       // (bila bahu memakai pemetaan bidang tanah datar, teksturnya tampak meluncur maju bersama kereta)
-      const sl = drop / (toe - crest);
-      for (const [q, lr, l1, h1] of [[[1, 2, 5, 6], -crest, crest, 0], [[0, 1, 6, 7], -crest, -crest - 1, -sl], [[2, 3, 4, 5], crest, crest + 1, -sl]]) {
-        const A = pr[q[0]], B = pr[q[1]], C = pr[q[2]], D = pr[q[3]]; if (Math.abs(B.x - A.x) + Math.abs(C.x - D.x) < 0.3) continue;
-        c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.lineTo(C.x, C.y); c.lineTo(D.x, D.y); c.closePath(); c.fillStyle = o.base; c.fill(); if (!pt) continue;
+      // menengah (> mid): satu poligon utuh, satu isian pola dengan pemetaan bidang puncak; bahu hanya beberapa piksel, beda bidangnya tak terlihat
+      const sl = drop / (toe - crest), whole = a > mid;
+      for (const [q, lr, l1, h1] of whole ? [[[0, 1, 2, 3, 4, 5, 6, 7], -crest, crest, 0]] : [[[1, 2, 5, 6], -crest, crest, 0], [[0, 1, 6, 7], -crest, -crest - 1, -sl], [[2, 3, 4, 5], crest, crest + 1, -sl]]) {
+        if (!whole && Math.abs(pr[q[1]].x - pr[q[0]].x) + Math.abs(pr[q[2]].x - pr[q[3]].x) < 0.3) continue;
+        c.beginPath(); q.forEach((j, k) => (k ? c.lineTo(pr[j].x, pr[j].y) : c.moveTo(pr[j].x, pr[j].y))); c.closePath(); c.fillStyle = o.base; c.fill(); if (!pt) continue;
         const P0 = W3(a, off(a) + lr, 0), P1 = W3(a, off(a) + l1, h1), P2 = W3(b, off(b) + lr, 0); if (!P0 || !P1 || !P2) continue;
         const dl = l1 - lr, El = { x: (P1.x - P0.x) / dl, y: (P1.y - P0.y) / dl }, Oc = { x: P0.x - lr * El.x, y: P0.y - lr * El.y }; // titik sumbu jalur pada bidang ini
         const ex = { x: El.x * sc, y: El.y * sc }, ey = { x: (P2.x - P0.x) / (b - a) * sc, y: (P2.y - P0.y) / (b - a) * sc }, z = x0 + a;
@@ -11608,7 +11614,6 @@
     cut();
     // bahu miring & redup senja/malam: satu bidang utuh per rentang (bukan per irisan) — lapis tembus pandang tidak menumpuk di sambungan irisan
     // yang terpaku ke kamera sehingga tidak tampak garis gelap yang ikut melaju bersama kereta
-    const band = (ds, l0, h0, l1, h1) => { c.beginPath(); let ok2 = true; ds.forEach((d, k) => { const q = W3(d, L(d, l0), h0); if (!q) { ok2 = false; return; } k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); }); for (let k = ds.length - 1; k >= 0; k--) { const q = W3(ds[k], L(ds[k], l1), h1); if (!q) { ok2 = false; break; } c.lineTo(q.x, q.y); } c.closePath(); return ok2; };
     for (const ds of runs) {
       if (o.dark > 0.01) { const k0 = ds.findIndex((d) => d <= near), dn = k0 < 0 ? [] : ds.slice(Math.max(0, k0 - 1)); if (dn.length > 1 && band(dn, -toe, -drop, toe, -drop)) { c.fillStyle = `rgba(30,30,42,${o.dark.toFixed(3)})`; c.fill(); } }
       const dS = ds; if (dS.length < 2) continue; c.fillStyle = 'rgba(30,24,20,0.3)';
@@ -11673,16 +11678,16 @@
     const strip = (a, b, oa, ob, l0, h0, l1, h1, col) => quad(W3(a, oa + l0, h0), W3(b, ob + l0, h0), W3(b, ob + l1, h1), W3(a, oa + l1, h1), col);
     const slp = 0.65;
     for (let wd = Math.floor((x0 + near) / slp) * slp; wd > x0 + 1.4; wd -= slp) { const d = wd - x0; if (!ok(d)) continue; const of = off(d); for (const r of rails) relPad(c, W3, d, of + r, P); }
-    // jauh (>60 m): satu poligon per rel untuk kepala (muka dalam + atas)
-    for (const r of rails) { const fr = steps.filter((d) => d >= 60); if (fr.length < 2) continue; let run = [];
-      const flush = () => { if (run.length < 2) { run = []; return; } const lo = run[0], sd = Math.sign(camO - (off(lo) + r)) || 1;
-        for (const [l0, h0, l1, h1, col] of [[sd * 0.036, 0.12, sd * 0.036, 0.16, P.headS], [-0.036, 0.16, 0.036, 0.16, mix(P.top, P.topE, 0.35)]]) { const A = [], B = []; let bad = false;
-          for (const d of run) { const q0 = W3(d, off(d) + r + l0, h0), q1 = W3(d, off(d) + r + l1, h1); if (!q0 || !q1) { bad = true; break; } A.push(q0); B.push(q1); }
-          if (bad) continue; c.fillStyle = col; c.beginPath(); A.forEach((q, k) => (k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); for (let k = B.length - 1; k >= 0; k--) c.lineTo(B[k].x, B[k].y); c.closePath(); c.fill(); c.strokeStyle = col; c.lineWidth = 0.8; c.stroke(); }
+    // tiap bagian profil rel = satu poligon memanjang per rel mengikuti titik-titik irisan (bukan puluhan irisan kecil per rel); >60 m cukup kepala
+    const prof = (sd) => [[-sd * 0.075, 0.055, -sd * 0.012, 0.072, P.footS], [sd * 0.009, 0.072, sd * 0.009, 0.12, P.webD], [sd * 0.009, 0.072, sd * 0.009, 0.09, P.web], [sd * 0.012, 0.072, sd * 0.075, 0.055, P.footT], [sd * 0.075, 0.055, sd * 0.075, 0.048, P.footE], [sd * 0.036, 0.12, sd * 0.03, 0.115, P.headU], [sd * 0.036, 0.12, sd * 0.036, 0.145, P.headS, 1], [sd * 0.036, 0.145, sd * 0.03, 0.158, P.shine], [-0.036, 0.16, 0.036, 0.16, P.topE, 1], [-0.018 + sd * 0.006, 0.161, 0.022 + sd * 0.006, 0.161, P.top]];
+    const NP = prof(1).length;
+    for (const r of rails) { let run = [];
+      const flush = () => { if (run.length < 2) { run = []; return; } const sds = run.map((d) => prof(Math.sign(camO - (off(d) + r)) || 1));
+        for (let j = 0; j < NP; j++) { const A = [], B = [];
+          run.forEach((d, k) => { const [l0, h0, l1, h1] = sds[k][j], q0 = W3(d, off(d) + r + l0, h0), q1 = W3(d, off(d) + r + l1, h1); if (q0 && q1) { A.push(q0); B.push(q1); } });
+          if (A.length < 2) continue; const col = sds[0][j][4]; c.fillStyle = col; c.beginPath(); A.forEach((q, k) => (k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); for (let k = B.length - 1; k >= 0; k--) c.lineTo(B[k].x, B[k].y); c.closePath(); c.fill(); if (sds[0][j][5]) { c.strokeStyle = col; c.lineWidth = 0.8; c.stroke(); } }
         run = []; };
-      for (let i = fr.length - 1; i >= 0; i--) { if (ok(fr[i])) run.push(fr[i]); else flush(); } flush(); }
-    for (let i = steps.length - 2; i >= 0; i--) { const a = steps[i], b = steps[i + 1]; if (a >= 60 || !ok((a + b) / 2)) continue; const oa = off(a), ob = off(b), full = a < near;
-      for (const r of rails) { const ra = oa + r, rb = ob + r; relSlice(c, W3, a, b, ra, rb, P, Math.sign(camO - (ra + rb) / 2) || 1, full); } }
+      for (let i = steps.length - 1; i >= 0; i--) { if (ok(steps[i])) run.push(steps[i]); else flush(); } flush(); }
     // belang karat terpaku di dunia, las termit & sambungan pelat
     for (let wm = Math.floor((x0 + 1.2) / 0.8) * 0.8; wm < x0 + near; wm += 0.8) { const d = wm - x0; if (d < 1.2 || !ok(d)) continue; const of = off(d);
       for (const r of rails) { const h = hash(wm * 3.7 + r * 11); if (h > 0.55) continue; const sd = Math.sign(camO - (of + r)) || 1, l = 0.2 + hash(wm * 1.3) * 0.5;
