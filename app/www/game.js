@@ -10884,7 +10884,7 @@
       ridgePath(V, 0.05, gy - 8, gy * 0.42, (u) => 0.18 + 0.1 * Math.sin(u * 0.004) + 0.06 * Math.sin(u * 0.011), V.night ? '#262a48' : mix('#8a76a0', '#9aa6c0', p));
       for (let k = Math.floor((off - 1300 - 700) / 2600); k <= Math.ceil((off + W + 700) / 2600); k++) {
         const vx = 1300 + k * 2600 - off; if (vx < -700 || vx > W + 700) continue;
-        duskMountain(V.c, { x: vx, yb: gy - 6, h: gy * 0.46, w: 540, night: V.night, sunX: sunPos(V).x, seed: k + 5 });
+        duskMountain(V.c, { x: vx, yb: gy - 6, h: gy * 0.3, w: 780, night: V.night, sunX: sunPos(V).x, seed: k + 5 });
       }
     } else
     // gunung berapi jauh
