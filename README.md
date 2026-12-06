@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/play-store/feature-graphic-1024x500.png" alt="Rel Nusantara" width="100%">
+<img src="docs/banner.jpg" alt="Rel Nusantara: Argo Senja crossing a river viaduct at sunset" width="100%">
 
 # Rel Nusantara · Driver's Edition
 
