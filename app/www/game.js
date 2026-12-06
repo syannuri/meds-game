@@ -1604,11 +1604,38 @@
       if (!ac || ac.state !== 'running') return;
       while (nextBeat < ac.currentTime + 0.4) { playBeat(beat, nextBeat - ac.currentTime); nextBeat += BEAT; beat++; }
     }
+    // ---- musik Sumatra (Minangkabau): talempong pacik tiga pemain yang saling mengisi, gandang, dan saluang yang mendesah ----
+    let region = 'jawa';
+    const TL = [1, 1.125, 1.25, 1.5, 1.667, 2, 2.25, 2.5], TBASE = 294; // tangga nada talempong (pentatonik-diatonik)
+    const T_A = [0, 2, 4, 2, 0, 2, 4, 5, 3, 2, 0, 2, 3, 4, 2, 0], T_B = [3, 4, 3, 1, 3, 4, 5, 4, 2, 3, 1, 3, 2, 4, 3, 1], T_C = [5, 7, 6, 5, 6, 7, 5, 4];
+    const SALUANG = [4, 3, 2, 1, 2, 0, 1, 2, 4, 5, 4, 3, 2, 1, 0, 0]; // frasa saluang: satu nada panjang tiap 4 ketuk
+    function talempong(freq, vol, dur, d) { // gong kecil bertombol: nada dasar terang, parsial oktaf sedikit sumbang, dengung pendek
+      tone(freq, vol, dur, { bus: music, delay: d, attack: 0.003 });
+      tone(freq * 2.01, vol * 0.32, dur * 0.5, { bus: music, delay: d, attack: 0.003 });
+      tone(freq * 3.03, vol * 0.08, dur * 0.25, { bus: music, delay: d, attack: 0.002 });
+      tone(freq + 3.1, vol * 0.4, dur * 0.8, { bus: music, delay: d, attack: 0.004 });
+    }
+    function saluang(freq, vol, dur, d, to) { // suling bambu Minang: nada lembut, desah napas, sedikit meliuk di ujung
+      tone(freq, vol, dur, { type: 'sine', bus: music, delay: d, attack: Math.min(0.35, dur * 0.25), to: to || freq * 0.985, glide: dur });
+      tone(freq * 2, vol * 0.08, dur * 0.9, { type: 'sine', bus: music, delay: d, attack: 0.3 });
+      burst(freq * 2.2, 1.6, vol * 0.5, Math.min(0.5, dur * 0.4), 'bandpass', music, d);
+    }
+    function playMinang(i, d) {
+      const pos = i % 16, q = BEAT / 4, T = TBASE;
+      talempong(T * TL[T_A[pos]], 0.19, 0.7, d);                                   // pembawa (pambao) di ketuk
+      talempong(T * 2 * TL[T_B[pos] % 8] / 2, 0.12, 0.5, d + q * 2);                   // peningkah di sela ketuk
+      if (pos % 2 === 1) { talempong(T * TL[T_C[(i >> 1) % 8]], 0.07, 0.35, d + q); talempong(T * TL[T_C[((i >> 1) + 3) % 8]], 0.065, 0.35, d + q * 3); } // pandasi berkelindan
+      if ([0, 3, 6, 8, 10, 13].includes(pos)) tone(120, 0.15, 0.24, { bus: music, delay: d, to: 78, glide: 0.2 }); // gandang: dum
+      if ([2, 5, 11, 14].includes(pos)) { burst(1500, 2.4, 0.055, 0.05, 'bandpass', music, d + q * 2); tone(380, 0.025, 0.05, { bus: music, delay: d + q * 2 }); } // gandang: tak
+      if (pos === 15) { tone(98, 0.22, 3.5, { bus: music, delay: d, attack: 0.02 }); tone(99.4, 0.14, 3.5, { bus: music, delay: d, attack: 0.02 }); } // gong penutup kalimat
+      if (i % 4 === 0) { const k = (i >> 2) % SALUANG.length, n0 = TL[SALUANG[k]], n1 = TL[SALUANG[(k + 1) % SALUANG.length]]; saluang(T * 2 * n0, titleMode ? 0.045 : 0.06, BEAT * 3.7, d + 0.04, T * 2 * (n0 * 0.92 + n1 * 0.08)); }
+    }
     function playBeat(i, d) {
       if (muted || !musicOn) return;
       const n = BALUNGAN[i % BALUNGAN.length];
       const nx = BALUNGAN[(i + 1) % BALUNGAN.length];
       const pos = i % 16;
+      if (region === 'sumatra') playMinang(i, d); else {
       metal(BASE * SL[n], 0.22, 1.5, music, d);                       // saron
       metal(BASE * 2 * SL[n], 0.07, 0.5, music, d + BEAT * 0.5);      // bonang (imbal)
       metal(BASE * 2 * SL[nx], 0.05, 0.4, music, d + BEAT * 0.75);
@@ -1621,6 +1648,7 @@
       }
       if (pos % 2 === 0) tone(110, 0.16, 0.22, { bus: music, delay: d, to: 70, glide: 0.18 });
       if (pos % 4 === 1) burst(2200, 1.5, 0.05, 0.06, 'bandpass', music, d + BEAT * 0.5);
+      }
       if (!titleMode) { // musik adaptif saat bermain
         MUS.tense += (MUS.tT - MUS.tense) * 0.3; MUS.relief += (MUS.rT - MUS.relief) * 0.2;
         const T = MUS.tense, Rl = MUS.relief * (1 - T);
@@ -1637,6 +1665,7 @@
         }
         return;
       }
+      if (region === 'sumatra') return;
       // lagu menu: alas nada hangat, kendang, dan suling agar halaman utama terasa hidup
       if (pos % 8 === 0) {
         tone(BASE * 0.5 * SL[n], 0.05, BEAT * 8.4, { type: 'triangle', bus: music, delay: d, attack: 0.9 });
@@ -1969,7 +1998,7 @@
     }
 
     return {
-      init, update, announce,
+      init, update, announce, setRegion(r) { region = r === 'sumatra' ? 'sumatra' : 'jawa'; }, get region() { return region; },
       pantoRaise() { // desis silinder udara + dengung motor penggerak saat pantograf naik
         if (!ac || muted) return;
         const t = ac.currentTime;
@@ -4189,6 +4218,7 @@
     return `<div class="rcert"><i>🎓</i><div><b>SERTIFIKAT BARU · ${q.title}</b><small>Uchie: "Sudah kutandatangani, Anett. ${q.name} sekarang bisa kamu lihat di Garasi."</small></div></div>`;
   }
   function showResult() {
+    if (!SHARE.shot || SHARE.run !== S) { shareSnap(); SHARE.run = S; }
     // kereta listrik: bonus koin untuk masinis hemat energi (rem regeneratif mengembalikan ≥ 20% energi)
     const regenPct = ELEC() && S.kwh > 1 ? Math.round((S.regen / S.kwh) * 100) : 0;
     const ecoBonus = ELEC() && !S.failReason && regenPct >= 20 ? 80 : 0;
@@ -4248,6 +4278,11 @@
     if (ELEC()) tiles.push(['ENERGI', `${Math.round(S.kwh)} kWh`, ecoBonus ? 'ok' : '', `regen ${Math.round(S.regen)} kWh (${regenPct}%)${ecoBonus ? ' · +80 hemat' : ' · target 20%'}`]);
     const rep = travelReport(r), gs = saveGhost(rep, r.failed), cert = earnCert(r), spec = earnSpecial(r, rep), trust = earnTrust(rep, r), regs = earnRegulars(r);
     const kar = karRecord(r, rep);
+    { const fin = S.stops.find((q) => q.name === finalStation().name), late = fin ? fin.clock - fin.sched : null, best = S.stops.concat(S.loads || []).reduce((m, q) => Math.min(m, Math.abs(q.offset)), Infinity), T = S.trace || { dist: 0 };
+      SHARE.info = { id: MIS.daily ? MIS.base : MIS.id, eyebrow: mid, title: MIS.nick || MIS.title, stars: r.stars, grade: rep.grade, total: rep.total, route: `${ROUTE.stations[0].name} → ${finalStation().name}`.replace(/\b([A-Z])([A-Z]+)\b/g, (m0, a1, b1) => a1 + b1.toLowerCase()),
+        tiles: [['Tiba', late === null ? '–' : late <= 30 ? 'Tepat waktu' : `+${fmtDur(late)}`], ['Nyaman', `${Math.round(S.comfort)}%`], ['Henti terbaik', isFinite(best) ? `${fmtM(best)} m` : '–'], ['Jarak', `${(T.dist / 1000).toFixed(1).replace('.', ',')} km`]],
+        driver: (MIS.driver || DRIVER).name, rank: RANKS[rankOf()].name, date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) };
+      $('btnShareRes').hidden = !!r.failed; $('shPreview').hidden = true; }
     const dec = S.story ? `<div class="rdec"><b>Keputusanmu:</b> ${S.story.o.log}</div>` : '';
     $('resCard').innerHTML = `${trust}${regs ? `<div class="rregs">${regs}</div>` : ''}${dec}${cert}${spec}${reportHTML(rep, gs)}${goalList}
       <table class="rtable">
@@ -4267,7 +4302,7 @@
     ui.hud.hidden = !(name === 'play' || name === 'pause');
     ui.hud.classList.toggle('paused', name === 'pause');
     if (name !== 'play') { toastTimer = 0; ui.toast.className = ''; }
-    if (name === 'title') { renderMissionList(); const st = ui.screens.title; st.classList.remove('enter'); void st.offsetWidth; st.classList.add('enter'); requestAnimationFrame(() => fitLogo && fitLogo()); const th = $('tapHint'); if (th) th.classList.toggle('gone', Sound.ready || !Sound.musicOn || Sound.muted); }
+    if (name === 'title') { Sound.setRegion('jawa'); renderMissionList(); const st = ui.screens.title; st.classList.remove('enter'); void st.offsetWidth; st.classList.add('enter'); requestAnimationFrame(() => fitLogo && fitLogo()); const th = $('tapHint'); if (th) th.classList.toggle('gone', Sound.ready || !Sound.musicOn || Sound.muted); }
     if (name !== 'play' && name !== 'pause') $('radio').hidden = true;
   }
   const bestOf = (id) => Number(store.get('relnusantara.best.' + id) || 0);
@@ -4999,6 +5034,7 @@
     const L = fx * (0.22 + Math.random() * 0.16), a = force ? force * fx : fx * (0.25 + Math.random() * 0.3), b = Math.min(fx - 1200, a + L);
     ROUTE.shower = { from: a, full: a + L * 0.22, ease: b - L * 0.3, to: b, dry: b + Math.max(600, L * 0.4), msgIn: false, msgOut: false }; }
   function startMission() {
+    { const bm = MISSIONS[MIS.base] || MIS; Sound.setRegion(/Sumatra/.test(bm.chapter || '') ? 'sumatra' : 'jawa'); } // musik daerah: talempong & saluang di Sumatra, gamelan di Jawa
     try { preloadCine(); } catch (e) { /* video diunduh saat diputar */ }
     try { const md = MIS.dusk || MIS.golden ? 1 : 0; for (let v = 0; v < 5; v++) tree3DSprite(v, md); } catch (e) { /* pohon 3D dibuat saat pertama tampil */ }
     if (ROUTE.tunnel) { const T = ROUTE.tunnel, FL = tunFlora(T), nt = MIS.sky === 'night', sm = !nt && stormNow(T.from) > 0.5, amb = nt ? [0.42, 0.47, 0.62] : sm ? [0.78, 0.8, 0.84] : [1, 1, 1], wm = !nt && !sm && !!(MIS.dusk || MIS.golden);
@@ -5213,6 +5249,59 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     }, 'image/jpeg', 0.92);
   }
+  // ---------- kartu bagikan hasil: foto adegan terakhir + grade, bintang & catatan perjalanan, siap dikirim ke WhatsApp/Instagram ----------
+  const SHARE = { shot: null, info: null, card: null };
+  function shareSnap() { // potret kanvas dunia saat perjalanan berakhir (sebelum layar hasil menutupinya)
+    try { const src = $('world'), w = src.width, h = src.height; if (!w || !h) return; const k = Math.min(1, 1400 / w), oc = document.createElement('canvas'); oc.width = Math.round(w * k); oc.height = Math.round(h * k); oc.getContext('2d').drawImage(src, 0, 0, oc.width, oc.height); SHARE.shot = oc; } catch (e) { SHARE.shot = null; } }
+  const STAR_P = typeof Path2D !== 'undefined' ? new Path2D('M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z') : null;
+  function shareCard(done) {
+    const I = SHARE.info; if (!I) return;
+    const Wc = 1080, Hc = 1350, oc = document.createElement('canvas'); oc.width = Wc; oc.height = Hc; const c = oc.getContext('2d');
+    const DSP = '"Big Shoulders Display", "Plus Jakarta Sans", sans-serif', BDY = '"Plus Jakarta Sans", sans-serif', GOLD = '#f2c45a', CREAM = '#f7f3e8';
+    c.fillStyle = '#0b0f15'; c.fillRect(0, 0, Wc, Hc);
+    const PH = 760; // foto adegan, dipotong memenuhi bidang atas
+    if (SHARE.shot) { const s = SHARE.shot, k = Math.max(Wc / s.width, PH / s.height), dw = s.width * k, dh = s.height * k; c.drawImage(s, (Wc - dw) / 2, (PH - dh) / 2, dw, dh); }
+    else { const g = c.createLinearGradient(0, 0, 0, PH); g.addColorStop(0, '#f0a35a'); g.addColorStop(1, '#3a2a40'); c.fillStyle = g; c.fillRect(0, 0, Wc, PH); }
+    { const g = c.createLinearGradient(0, PH - 300, 0, PH + 2); g.addColorStop(0, 'rgba(11,15,21,0)'); g.addColorStop(1, 'rgba(11,15,21,1)'); c.fillStyle = g; c.fillRect(0, PH - 300, Wc, 302);
+      const t = c.createLinearGradient(0, 0, 0, 170); t.addColorStop(0, 'rgba(7,9,12,0.7)'); t.addColorStop(1, 'rgba(7,9,12,0)'); c.fillStyle = t; c.fillRect(0, 0, Wc, 170); }
+    c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+    c.font = `800 64px ${DSP}`; c.fillStyle = '#f2a516'; c.fillText('REL', 56, 100); const rw = c.measureText('REL ').width; c.fillStyle = CREAM; c.fillText('NUSANTARA', 56 + rw, 100);
+    c.font = `600 26px ${BDY}`; c.fillStyle = 'rgba(247,243,232,0.8)'; c.fillText('EDISI MASINIS · JAWA · SUMATRA', 58, 138);
+    // lencana grade di kanan atas
+    { const cx = Wc - 130, cy = 120, r = 78, gc = { S: '#f6d365', A: '#8fe3ad', B: '#7cc4f2', C: '#f2a516', D: '#e86a5a' }[I.grade] || GOLD;
+      c.fillStyle = 'rgba(7,9,12,0.72)'; c.beginPath(); c.arc(cx, cy, r, 0, 7); c.fill(); c.strokeStyle = gc; c.lineWidth = 7; c.beginPath(); c.arc(cx, cy, r - 6, 0, 7); c.stroke();
+      c.fillStyle = gc; c.textAlign = 'center'; c.font = `900 96px ${DSP}`; c.fillText(I.grade, cx, cy + 30); c.font = `700 22px ${BDY}`; c.fillStyle = CREAM; c.fillText(`nilai ${I.total}`, cx, cy + r + 34); c.textAlign = 'left'; }
+    let y = PH + 6;
+    c.font = `700 28px ${BDY}`; c.fillStyle = GOLD; c.fillText(I.eyebrow.toUpperCase(), 56, y); y += 84;
+    c.font = `800 80px ${DSP}`; c.fillStyle = CREAM; let tt = I.title; while (c.measureText(tt).width > Wc - 112 && tt.length > 8) tt = tt.slice(0, -2) + '…'; c.fillText(tt, 56, y); y += 24;
+    if (STAR_P) for (let i = 0; i < 3; i++) { c.save(); c.translate(56 + i * 74, y); c.scale(2.7, 2.7); c.fillStyle = i < I.stars ? GOLD : 'rgba(247,243,232,0.18)'; c.fill(STAR_P); c.restore(); }
+    c.font = `600 30px ${BDY}`; c.fillStyle = 'rgba(247,243,232,0.85)'; c.fillText(I.route, 56 + 3 * 74 + 18, y + 46); y += 100;
+    // empat petak catatan
+    const tw = (Wc - 112 - 3 * 18) / 4; I.tiles.forEach(([lab, val], i) => { const x = 56 + i * (tw + 18);
+      c.fillStyle = 'rgba(255,255,255,0.06)'; roundRect(c, x, y, tw, 150, 18); c.fill(); c.strokeStyle = 'rgba(242,196,90,0.28)'; c.lineWidth = 2; roundRect(c, x, y, tw, 150, 18); c.stroke();
+      c.font = `600 22px ${BDY}`; c.fillStyle = 'rgba(247,243,232,0.65)'; c.fillText(lab, x + 20, y + 44);
+      let fs = 54; c.font = `800 ${fs}px ${DSP}`; while (c.measureText(val).width > tw - 36 && fs > 28) { fs -= 2; c.font = `800 ${fs}px ${DSP}`; } c.fillStyle = CREAM; c.fillText(val, x + 20, y + 112); });
+    y += 150 + 40;
+    // kaki: masinis, pangkat, tanggal
+    const finish = () => { c.font = `800 36px ${DSP}`; c.fillStyle = CREAM; c.fillText(`Masinis ${I.driver}`, 56 + 96, y + 40); c.font = `600 24px ${BDY}`; c.fillStyle = 'rgba(247,243,232,0.7)'; c.fillText(`${I.rank} · ${I.date}`, 56 + 96, y + 74);
+      c.textAlign = 'right'; c.font = `700 24px ${BDY}`; c.fillStyle = GOLD; c.fillText('Bisa kamu kalahkan?', Wc - 56, y + 58); c.textAlign = 'left';
+      c.fillStyle = '#f2a516'; c.fillRect(0, Hc - 12, Wc, 12); SHARE.card = oc; done(oc); };
+    const av = new Image(); av.onload = () => { c.save(); c.beginPath(); c.arc(56 + 40, y + 46, 40, 0, 7); c.clip(); c.drawImage(av, 56, y + 6, 80, 80); c.restore(); c.strokeStyle = GOLD; c.lineWidth = 4; c.beginPath(); c.arc(56 + 40, y + 46, 40, 0, 7); c.stroke(); finish(); };
+    av.onerror = finish; av.src = ANETT_IMG;
+  }
+  function shareOpen() { Sound.init(); shareCard((oc) => { $('shImg').src = oc.toDataURL('image/jpeg', 0.9); $('shPreview').hidden = false; }); }
+  function shareSave() {
+    const oc = SHARE.card, I = SHARE.info; if (!oc || !I) return;
+    const name = `rel-nusantara-hasil-${String(I.id).replace(/[^\w-]/g, '')}-${Date.now().toString(36)}.jpg`, text = `Aku baru menyelesaikan ${I.eyebrow} di Rel Nusantara: grade ${I.grade}, ${I.stars} bintang. Bisa kamu kalahkan?`;
+    oc.toBlob(async (blob) => {
+      if (!blob) return;
+      try { const f = new File([blob], name, { type: 'image/jpeg' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Rel Nusantara', text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    }, 'image/jpeg', 0.92);
+  }
+  $('btnShareRes').addEventListener('click', shareOpen);
+  $('shSave').addEventListener('click', shareSave);
+  $('shClose').addEventListener('click', () => { $('shPreview').hidden = true; });
   $('phFilters').innerHTML = PH_FILTERS.map((f) => `<button type="button" class="ph-f" data-f="${f.k}" aria-pressed="false"><i style="filter:${f.css}"></i>${f.n}</button>`).join('');
   $('phFilters').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; PHOTO.filter = b.dataset.f; photoSync(); });
   $('btnPhoto').addEventListener('click', photoOpen);
@@ -19200,6 +19289,7 @@ c.restore();
     get S() { return S; },
     finish: () => { if (S && S.mode === 'play') finish(); }, // dipakai uji otomatis & pratinjau layar hasil
     starsDemo: (n) => { renderResStars(n, false); Sound.stars(n); },
+    musicRegion: (r) => Sound.setRegion(r), // pratinjau musik daerah
     radio: (t, w, i) => radio(t, 6, w, i), portrait: (id) => PORTRAIT(id),
     get mode() { return mode; },
     get cine() { return CINE; },
