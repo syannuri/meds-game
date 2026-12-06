@@ -713,7 +713,7 @@
       bridge: { from: 11200, to: 11600 },
       bridges: [
         { from: 2900, to: 3200, viaduct: true, name: 'Viaduk Kali Bodri' },
-        { from: 7700, to: 7880, truss: true, name: 'Jembatan Kali Kuto' },
+        { from: 7700, to: 7880, truss: true, paint: 'red', name: 'Jembatan Kali Kuto' },
         { from: 11200, to: 11600, name: 'Jembatan Kali Kencana' },
       ],
       scenes: [
@@ -7310,6 +7310,7 @@
         const SC = night ? { f: '#56616f', l: '#76828f', s: '#363e4a', g: '#64707e', r: '#262c34' }
           : storm ? { f: '#6c7880', l: '#8e9aa2', s: '#454f57', g: '#7a868e', r: '#2c3238' }
           : { f: mix('#5d6b76', '#71808b', p), l: mix('#8e9da8', '#b3c0c9', p), s: mix('#39434b', '#4a555e', p), g: mix('#6c7b86', '#84939e', p), r: '#283037' };
+        Object.assign(SC, trussPaint(SC, Br, night, storm, false));
         const Pt = (d, o, h) => W3(Math.max(1.2, d), o, h);
         // batang pipih pada bidang sisi rangka (bidang o), dari (da,ha) ke (db,hb), lebar w
         const plate = (o, da, ha, db, hb, w, col) => {
@@ -17652,6 +17653,10 @@
   // jembatan rangka baja (Pratt, batang atas melengkung untuk bentang panjang) per bentang ~90 m: batang kotak bertepi terang/gelap,
   // pelat buhul berpaku keling, gelagar bawah berpengaku, pilar beton berkepala & pemecah arus, pangkal batu, papan nama di portal,
   // rangka belakang lebih pudar dan dihubungkan oleh balok lintang atas
+  // cat rangka baja merah (mis. Jembatan Kali Kuto, sesuai video sinematik); malam & badai meredup seperti cat abu-abu
+  const TRUSS_RED = { f: '#a8322c', s: '#6a1b18', l: '#d2584c', g: '#b9443a', r: '#3a1412' }, TRUSS_RED_FAR = { f: '#8e3a35', s: '#702c28', l: '#a8524b' };
+  function trussPaint(SC, b, night, storm, far) { if (!b || b.paint !== 'red') return SC; const base = far ? TRUSS_RED_FAR : TRUSS_RED, o = {};
+    for (const k in SC) o[k] = base[k] ? (night ? mix(base[k], '#1c2034', 0.6) : storm ? mix(base[k], '#5c6268', 0.35) : base[k]) : SC[k]; return o; }
   function drawTruss(V, layer) {
     const b = ROUTE.bridge, { c, X, ppm, gy } = V;
     const x0 = X(b.from), x1 = X(b.to); if (x1 < -40 || x0 > W + 40) return;
@@ -17659,6 +17664,7 @@
     const SC = far ? (night ? { f: '#3a4250', s: '#2a303c', l: '#4a5262' } : storm ? { f: '#6c757b', s: '#565e64', l: '#7f878d' } : { f: mix('#6e7880', '#7e8890', pp), s: mix('#59636b', '#69737a', pp), l: mix('#848e96', '#959fa6', pp) })
       : night ? { f: '#5d6778', s: '#373f4d', l: '#8a94a6', g: '#6a7486', r: '#20262e' } : storm ? { f: '#5f6a72', s: '#3c454c', l: '#8e989f', g: '#6d777e', r: '#23292f' }
       : { f: mix('#55636d', '#66757f', pp), s: mix('#323d46', '#414e58', pp), l: mix('#93a3ae', '#b4c2cb', pp), g: mix('#66747e', '#7b8a94', pp), r: '#232b33' };
+    const SCp = trussPaint(SC, b, night, storm, far); Object.assign(SC, SCp);
     const P = (m, h) => [X(m) + dx, gy - h * ppm + dy];
     // batang kotak: badan + tepi atas terang + tepi bawah gelap (hanya rangka depan)
     const beam = (m0, h0, m1, h1, w) => {
