@@ -27,7 +27,7 @@
 "belum ada rekor": "no record yet",
 "Sukamaju → Kota Kencana · berangkat 16.50": "Sukamaju → Kota Kencana · departs 16:50",
 "Tiba petang": "Arriving at dusk",
-"Kilometer 11": "Kilometre 11",
+"Kilometer 7": "Kilometre 7",
 "Jembatan Kali Kencana": "Kali Kencana Bridge",
 "Melesat di atas sungai saat matahari terbenam": "Racing over the river at sunset",
 "Lampu kota menyambut Argo Senja": "The city lights welcome the Argo Senja",
