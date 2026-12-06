@@ -4907,7 +4907,10 @@
     const L = fx * (0.22 + Math.random() * 0.16), a = force ? force * fx : fx * (0.25 + Math.random() * 0.3), b = Math.min(fx - 1200, a + L);
     ROUTE.shower = { from: a, full: a + L * 0.22, ease: b - L * 0.3, to: b, dry: b + Math.max(600, L * 0.4), msgIn: false, msgOut: false }; }
   function startMission() {
-    try { const md = MIS.dusk || MIS.golden ? 1 : 0; for (let v = 0; v < 5; v++) tree3DSprite(v, md); } catch (e) { /* pohon 3D dibuat saat pertama tampil */ } // siapkan pohon 3D di awal agar tidak tersendat saat muncul
+    try { const md = MIS.dusk || MIS.golden ? 1 : 0; for (let v = 0; v < 5; v++) tree3DSprite(v, md); } catch (e) { /* pohon 3D dibuat saat pertama tampil */ }
+    if (ROUTE.tunnel) { const T = ROUTE.tunnel, FL = tunFlora(T), nt = MIS.sky === 'night', sm = !nt && stormNow(T.from) > 0.5, amb = nt ? [0.42, 0.47, 0.62] : sm ? [0.78, 0.8, 0.84] : [1, 1, 1], wm = !nt && !sm && !!(MIS.dusk || MIS.golden);
+      const ab = [amb]; if (nt) ab.push([0.13, 0.16, 0.27]); else if (sm) ab.push([0.5, 0.53, 0.58]);
+      let v = 0; const step = () => { try { tunTreeSprite(FL, v % 3, ab[Math.floor(v / 3)], wm); } catch (e) { /* dibuat saat tampil */ } if (++v < 3 * ab.length) setTimeout(step, 80); }; setTimeout(step, 400); } // pohon bukit terowongan disiapkan bertahap // siapkan pohon 3D di awal agar tidak tersendat saat muncul
     { const ob = $('choiceBox'); if (ob) ob.remove(); }
     ROUTE._bb = null; initGauge();
     rollEvents();
@@ -5588,6 +5591,7 @@
     const ambAt = (wd) => { if (wd > TF && wd < TT) { const dm = Math.min(wd - TF, TT - wd); const v = 0.03 + lum * 0.85 * Math.exp(-dm / 7); let lamp = 0;
         if (MOD) lamp = 0.04; else { const q = (((wd - TF - 20) % 40) + 40) % 40, dd = Math.min(q, 40 - q); lamp = 0.26 * Math.exp(-dd * dd / 26); }
         return [v + lamp * 1.25, v + lamp * 0.95, v * 1.05 + lamp * 0.6]; } return ambOut; };
+    const WARM = !K.night && !K.storm && (MIS.dusk || MIS.golden || twl > 0.3);
     const BG = fin ? 0.65 : 1; // di dalam: jalur utama juga menambah pendar sorot di lantai & dinding
     const beam = (d, lat, h) => { if (!K.on || d < 0.5) return 0; const w = 1.8 + 0.09 * d, l = lat - K.bc; return BG * 1.45 * TUN_I(d) * Math.exp(-((l / (w * 1.7)) ** 2)) * Math.exp(-Math.max(0, h - 1.2) / (2 + 0.15 * d)) + 0.1 * TUN_I(d); };
     const LC = [1.25, 1.08, 0.82];
@@ -5608,6 +5612,11 @@
       const q = W3(d, lat, h0 + r * 0.8); if (!q) return; const k = q.k, R = r * k; if (R < 0.6 || q.x < -R * 1.6 || q.x > W + R * 1.6 || q.y < -R * 2) return; const cols = FL.f, nob = onHill && d > 25;
       if (FL === TUN_FLORA.pakis && hs > 0.7) { const b = W3(d, lat, h0 - 1), t2 = W3(d, lat, h0 + r * 1.2); if (!b || !t2) return; c.strokeStyle = shade([70, 56, 44], d, lat, h0, wd, nob); c.lineWidth = Math.max(1, 0.25 * k); c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(t2.x, t2.y); c.stroke();
         c.strokeStyle = shade(cols[2], d, lat, h0 + r, wd, nob); c.lineWidth = Math.max(1, 0.18 * k); for (let j = 0; j < 7; j++) { const a = -Math.PI * (0.05 + j / 7 * 0.9); c.beginPath(); c.moveTo(t2.x, t2.y); c.quadraticCurveTo(t2.x + Math.cos(a) * R * 0.8, t2.y + Math.sin(a) * R * 0.6, t2.x + Math.cos(a) * R * 1.3, t2.y + Math.sin(a) * R * 0.2 + R * 0.4); c.stroke(); } return; }
+      if (R >= 3.5) { // pohon cukup besar di layar: sprite 3D berdaun (bayangan dalam tajuk, kilau tepi, batang & dahan)
+        const T2 = tunTreeSprite(FL, Math.floor(hs * 50) % 3, ambAt(wd), WARM), kk = (R / T2.U) * 0.92, gq = W3(d, lat, onHill ? h0 + 1.2 : 0);
+        const srcH = Math.min(T2.SH, T2.SY + ((gq ? gq.y : q.y + R * 3) - q.y) / kk + 4); if (srcH <= 0) return;
+        if (kk < 0.22 && T2.cvS) c.drawImage(T2.cvS, 0, 0, T2.cvS.width, srcH / 4, q.x - T2.SX * kk, q.y - T2.SY * kk, T2.SW * kk, srcH * kk); else c.drawImage(T2.cv, 0, 0, T2.SW, srcH, q.x - T2.SX * kk, q.y - T2.SY * kk, T2.SW * kk, srcH * kk);
+        if (!nob) spotLit(q.x, q.y, R * 1.2, beam(d, lat, h0 + r)); return; }
       if (!onHill || d < 40) { const b = W3(d, lat, onHill ? h0 - 1 : 0), t2 = W3(d, lat, h0 + r * 0.5); if (b && t2) { c.strokeStyle = shade(FL === TUN_FLORA.jati ? [118, 98, 80] : [78, 62, 50], d, lat, 1.5, wd, nob); c.lineWidth = Math.max(1, 0.4 * k); c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(t2.x, t2.y); c.stroke(); } }
       const flat = FL === TUN_FLORA.jati ? 0.55 : 0.8;
       for (let j = 0; j < 4; j++) { const ox = (hash(hs * 9 + j) - 0.5) * 1.3, oy = (hash(hs * 5 + j * 2) - 0.3) * 0.7, rr = R * (0.55 + 0.25 * hash(hs + j * 3));
@@ -5638,7 +5647,7 @@
         c.strokeStyle = shade(FL.strata, da, sg * ca, 2, a); c.lineWidth = Math.max(0.6, 0.04 * A0.k);
         for (let f = 0.22; f < 0.95; f += 0.24) { const p = P3(a, CC + sg * (ca + ha * 0.22 * f), ha * f), q = P3(b, CC + sg * (cb + hb * 0.22 * (f * 0.9 + 0.05)), hb * (f * 0.9 + 0.05)); if (p && q) { c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke(); } }
         if (da < 160) { c.strokeStyle = 'rgba(20,18,16,0.28)'; for (let j = 0; j < 4; j++) { const t = hash(a * 1.9 + j * 3 + sg), w2 = a + (b - a) * t, cw2 = ca + (cb - ca) * t, hh = ha + (hb - ha) * t, p = P3(w2, CC + sg * cw2, 0.3), q = P3(w2, CC + sg * (cw2 + hh * 0.2), hh * (0.6 + 0.4 * hash(j + a))); if (p && q) { c.beginPath(); c.moveTo(p.x, p.y); c.lineTo((p.x + q.x) / 2 + (hash(j * 7 + a) - 0.5) * 0.4 * p.k, (p.y + q.y) / 2); c.lineTo(q.x, q.y); c.stroke(); } } }
-        if (da < 120) for (let j = 0; j < 3; j++) { const t = hash(a * 3 + j + sg), w2 = a + (b - a) * t, hh = ha + (hb - ha) * t, cw2 = ca + (cb - ca) * t, q = P3(w2, CC + sg * (cw2 + hh * 0.22), hh); if (!q) continue; const r = (0.8 + hash(a + j) * 1.2) * q.k; c.fillStyle = shade(FL.f[j % 3], w2 - x0, sg * cw2, hh, w2); c.beginPath(); c.ellipse(q.x, q.y, r * 1.4, r * 0.8, 0, 0, 7); c.fill(); }
+        if (da < 120) for (let j = 0; j < 3; j++) { const t = hash(a * 3 + j + sg), w2 = a + (b - a) * t, hh = ha + (hb - ha) * t, cw2 = ca + (cb - ca) * t, q = P3(w2, CC + sg * (cw2 + hh * 0.22), hh); if (!q) continue; const r = (0.8 + hash(a + j) * 1.2) * q.k; if (r >= 3) { crownSpr(q.x, q.y, r * 1.1, w2, hash(a * 1.7 + j), beam(w2 - x0, sg * cw2, hh)); continue; } c.fillStyle = shade(FL.f[j % 3], w2 - x0, sg * cw2, hh, w2); c.beginPath(); c.ellipse(q.x, q.y, r * 1.4, r * 0.8, 0, 0, 7); c.fill(); }
         const p0 = P3(a, CC + sg * (ca - 0.9), 0.01), p1 = P3(b, CC + sg * (cb - 0.9), 0.01); if (p0 && p1) { c.strokeStyle = shade([60, 58, 54], da, sg * ca, 0, a); c.lineWidth = Math.max(1, 0.12 * p0.k); c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.stroke(); } } };
     // dinding sayap di mulut: batu kali berlapis (klasik) / beton berbekisting (modern)
     const wingWalls = (mouth, dir) => { const L = 24, n = 6;
@@ -5657,7 +5666,13 @@
             for (let w = Math.ceil(near / 4) * 4 + 2; w < far; w += 4) { const p = P3(w, CC + sg * cutWm(w), 1.0); if (p) { c.fillStyle = 'rgba(20,20,22,0.55)'; c.beginPath(); c.arc(p.x, p.y, Math.max(0.6, 0.08 * p.k), 0, 7); c.fill(); } } }
           c.restore();
           const t0 = P3(near, CC + sg * cn, hw(near)), t1 = P3(far, CC + sg * cf, hw(far)); if (t0 && t1) { c.strokeStyle = shade(MOD ? [214, 210, 202] : [176, 166, 148], dmid, sg * cn, 8, wmid); c.lineWidth = Math.max(1, 0.28 * t0.k); c.beginPath(); c.moveTo(t0.x, t0.y); c.lineTo(t1.x, t1.y); c.stroke(); } } } };
-    const bush = (w, lat, hs) => { const d = w - x0, q = W3(d, lat, 0.4); if (!q) return; const r = (0.5 + hs * 0.6) * q.k; for (let j = 0; j < 3; j++) { c.fillStyle = shade(FL.f[j], d, lat, 0.6, w); c.beginPath(); c.ellipse(q.x + (j - 1) * r * 0.6, q.y - (j % 2) * r * 0.3, r, r * 0.7, 0, 0, 7); c.fill(); } };
+    const spotLit = (x, y, r, e) => { if (!(e > 0.06)) return; c.save(); c.globalCompositeOperation = 'lighter'; const g2 = c.createRadialGradient(x, y, 0, x, y, r * 1.1), a = Math.min(0.55, e * 0.32); // tajuk diterangi sorot lampu kereta
+      g2.addColorStop(0, `rgba(255,232,180,${a.toFixed(3)})`); g2.addColorStop(1, 'rgba(255,232,180,0)'); c.fillStyle = g2; c.fillRect(x - r * 1.1, y - r * 1.1, r * 2.2, r * 2.2); c.restore(); };
+    const crownSpr = (x, y, r, wd, hs, e) => { const T2 = tunTreeSprite(FL, Math.floor(hs * 50) % 3, ambAt(wd), WARM), kk = r / T2.U, srcH = T2.SY + 0.62 * T2.U; // semak: tajuk sprite tanpa batang
+      if (kk < 0.22 && T2.cvS) c.drawImage(T2.cvS, 0, 0, T2.cvS.width, srcH / 4, x - T2.SX * kk, y - T2.SY * kk, T2.SW * kk, srcH * kk); else c.drawImage(T2.cv, 0, 0, T2.SW, srcH, x - T2.SX * kk, y - T2.SY * kk, T2.SW * kk, srcH * kk); spotLit(x, y, r, e); };
+    const bush = (w, lat, hs) => { const d = w - x0, q = W3(d, lat, 0.4); if (!q) return; const r = (0.5 + hs * 0.6) * q.k;
+      if (r >= 3) { crownSpr(q.x, q.y - 0.2 * r, r * 1.15, w, hs, beam(d, lat, 0.6)); return; }
+      for (let j = 0; j < 3; j++) { c.fillStyle = shade(FL.f[j], d, lat, 0.6, w); c.beginPath(); c.ellipse(q.x + (j - 1) * r * 0.6, q.y - (j % 2) * r * 0.3, r, r * 0.7, 0, 0, 7); c.fill(); } };
     // tabung terowongan: lantai, lining, detail, rel (opsional; di dalam rel digambar oleh jalur utama)
     const RW0 = 4.3, RH = 7.0, SPL = 3.2, NR = 14, RWt = RW0 * TS;
     const ring = () => { const pts = [[CC - RWt, 0]]; for (let k = 0; k <= NR; k++) { const a = Math.PI * k / NR; pts.push([CC - Math.cos(a) * RWt, SPL + Math.sin(a) * (RH - SPL)]); } pts.push([CC + RWt, 0]); return pts; };
@@ -10293,7 +10308,7 @@
     const shade = (b, wd, h, inside) => { const a = inside ? ambAt(wd) : amb, e = inside ? beam(wd - x0, h) : 0; return tRgb([Math.min(255, b[0] * (a[0] + e * 1.25)), Math.min(255, b[1] * (a[1] + e * 1.08)), Math.min(255, b[2] * (a[2] + e * 0.82))]); };
     const Y = (h, z) => gy - h * ppm - (z || 0) * 0.34 * ppm;
     const hsx = (w) => TUN_HMAX * 0.82 * G.env(w) * (1 + 0.08 * Math.sin(w * 0.05) + 0.05 * Math.sin(w * 0.13));
-    return { T, G, c, ppm, gy, X, x0, shade, Y, hsx, lum, on, FL: G.FL };
+    return { T, G, c, ppm, gy, X, x0, shade, Y, hsx, lum, on, FL: G.FL, amb, warm: !V.night && !V.storm && (MIS.dusk || MIS.golden || tw > 0.3) };
   }
   function drawTunnelHill(V) {
     const T = ROUTE.tunnel; if (!T) return;
@@ -10314,13 +10329,24 @@
     c.strokeStyle = 'rgba(0,0,0,0.07)'; c.lineWidth = 1;
     for (let f = 0.2; f < 0.95; f += 0.15) { c.beginPath(); let on0 = false; for (let w = a + 10; w <= b - 10; w += 6) { if (hsx(w) < 4) { on0 = false; continue; } const yy = Y(hsx(w) * f + Math.sin(w * 0.09 + f * 9) * 0.6, 6); on0 ? c.lineTo(X(w), yy) : c.moveTo(X(w), yy); on0 = true; } c.stroke(); }
     const rimC = V.night ? [150, 170, 220] : [255, 250, 220];
+    const sideTree = (w, y0, R0, yG, sd) => { const sx = X(w); if (sx < -R0 * 2 || sx > W + R0 * 2) return; // pohon 3D berdaun (sprite) diwarnai vegetasi lokasi & cahaya sekitar
+      if (FL === TUN_FLORA.pakis && hash(sd * 1.7) > 0.7) { c.strokeStyle = shade([70, 56, 44], 0, 5); c.lineWidth = Math.max(1, 0.18 * ppm); c.beginPath(); c.moveTo(sx, yG); c.lineTo(sx, y0); c.stroke(); c.strokeStyle = shade(FL.f[2], 0, 6); c.lineWidth = Math.max(1, 0.12 * ppm);
+        for (let j = 0; j < 7; j++) { const an = -Math.PI * (0.05 + j / 7 * 0.9); c.beginPath(); c.moveTo(sx, y0); c.quadraticCurveTo(sx + Math.cos(an) * R0 * 0.8, y0 + Math.sin(an) * R0 * 0.6, sx + Math.cos(an) * R0 * 1.3, y0 + Math.sin(an) * R0 * 0.2 + R0 * 0.4); c.stroke(); } return; }
+      const T2 = tunTreeSprite(FL, Math.floor(hash(sd * 0.37) * 3), K.amb, K.warm), kk = (R0 / T2.U) * 0.92, srcH = Math.min(T2.SH, T2.SY + (yG - y0) / kk); if (srcH <= 0) return;
+      if (kk < 0.22 && T2.cvS) c.drawImage(T2.cvS, 0, 0, T2.cvS.width, srcH / 4, sx - T2.SX * kk, y0 - T2.SY * kk, T2.SW * kk, srcH * kk); else c.drawImage(T2.cv, 0, 0, T2.SW, srcH, sx - T2.SX * kk, y0 - T2.SY * kk, T2.SW * kk, srcH * kk); };
     // singkapan batu (karst lebih banyak) & rumpun pohon di lereng
     for (let i = 0; i < 110; i++) { const w = a + 20 + hash(i * 1.37) * (b - a - 40), top = hsx(w); if (top < 4) continue; const hh = top * (0.12 + hash(i * 2.9) * 0.62), sx = X(w); if (sx < -40 || sx > W + 40) continue;
       if (hash(i * 5.1) < (FL === TUN_FLORA.karst ? 0.4 : 0.18)) { const r = (1.6 + hash(i) * 2.4) * ppm, y0 = Y(hh, 6); c.fillStyle = shade(FL.rock, 0, hh); c.beginPath(); c.moveTo(sx - r, y0); c.lineTo(sx - r * 0.5, y0 - r * 0.75); c.lineTo(sx + r * 0.5, y0 - r * 0.6); c.lineTo(sx + r, y0); c.closePath(); c.fill(); c.fillStyle = 'rgba(0,0,0,0.18)'; c.beginPath(); c.moveTo(sx + r * 0.1, y0 - r * 0.65); c.lineTo(sx + r * 0.5, y0 - r * 0.6); c.lineTo(sx + r, y0); c.lineTo(sx + r * 0.2, y0); c.closePath(); c.fill(); continue; }
-      for (let j = 0; j < 3; j++) { const ww = w + (j - 1) * 2.2, R0 = (1.3 + hash(i * 3.3 + j) * 1.1) * ppm, y0 = Y(hh + hash(j + i) * 1.2, 6); c.fillStyle = shade(tMix(FL.f[j % 3], FL.hill, 0.35), 0, hh); c.beginPath(); c.ellipse(X(ww), y0, R0, R0 * 0.75, 0, 0, 7); c.fill(); c.fillStyle = tRgb(rimC, V.night ? 0.08 : 0.14); c.beginPath(); c.ellipse(X(ww) - R0 * 0.2, y0 - R0 * 0.25, R0 * 0.55, R0 * 0.35, 0, 0, 7); c.fill(); } }
+    }
+    // hutan lereng rapat: baris bertingkat dari atas (jauh) ke bawah (dekat), tiap pohon sprite 3D; karst lebih jarang (banyak singkapan)
+    { const wL = K.x0 + (-60 - X(K.x0)) / ppm, wR = K.x0 + (W + 60 - X(K.x0)) / ppm, gap = FL === TUN_FLORA.karst ? 0.42 : FL === TUN_FLORA.jati ? 0.3 : 0.18;
+      for (let hb = TUN_HMAX; hb >= 2; hb -= 2.1) for (let w = Math.floor(Math.max(wL, a + 8) / 2.8) * 2.8; w < Math.min(wR, b - 8); w += 2.8) {
+        const top = hsx(w), r = hash(w * 0.71 + hb * 3.1); if (hb > top - 1.2 || r < gap) continue;
+        const wj = w + (hash(w * 1.3 + hb) - 0.5) * 2.2, hh = hb + hash(w + hb * 1.7) * 1.4, R0 = (0.95 + r * 1.05 + (r > 0.96 ? 1 : 0)) * ppm;
+        sideTree(wj, Y(hh + R0 / ppm * 0.55, 6), R0, Y(hh, 6) + R0 * 0.25, Math.round(w * 7 + hb * 13)); } }
     // tajuk rapat di punggung bukit
-    for (let w = a + 6; w < b - 6; w += 2.6) { const sx = X(w); if (sx < -30 || sx > W + 30) continue; const hs = hash(w * 0.31), top = hsx(w); if (top < 1.5) continue; const R0 = (1.6 + hs * 1.6) * ppm, y0 = Y(top - 0.6 + hs * 0.8, 6);
-      c.fillStyle = shade(FL.f[Math.floor(hs * 3)], 0, top); c.beginPath(); c.ellipse(sx, y0, R0, R0 * 0.8, 0, 0, 7); c.fill(); c.fillStyle = tRgb(rimC, V.night ? 0.1 : 0.16); c.beginPath(); c.ellipse(sx - R0 * 0.2, y0 - R0 * 0.3, R0 * 0.55, R0 * 0.35, 0, 0, 7); c.fill(); }
+    for (const [row, st0, dz] of [[0, 3.4, 1.0], [1, 2.4, 0]]) for (let w = a + 6 + row * 1.3; w < b - 6; w += st0) { const sx = X(w); if (sx < -40 || sx > W + 40) continue; const hs = hash(w * 0.31 + row * 7), top = hsx(w); if (top < 1.5) continue;
+      const R0 = (1.4 + hs * 1.5 + (hs > 0.9 ? 1.2 : 0)) * ppm * (row ? 1 : 0.85), y0 = Y(top + (row ? 0.4 : 1.4) + hs * 0.8 + dz, 6); sideTree(w, y0, R0, Y(top, 6) + R0 * 0.3, Math.round(w * 3) + row); } // dua baris tajuk di punggung: belakang lebih kecil & tinggi, pohon emergen sesekali
   }
   function drawTunnelInterior(V) {
     const T = ROUTE.tunnel; if (!T) return;
@@ -11366,12 +11392,12 @@
   // tajuk = belasan gerombol bola daun; tiap helai daun diberi cahaya dari normal bola (matahari kanan-atas), gelap di bagian bawah/dalam,
   // kilau tepi di sisi matahari, celah langit; batang berkulit kayu beralur dengan dahan utama yang masuk ke tajuk
   const TREE3D = {}, TREE_U = 150;
-  function tree3DSprite(v, mode) {
-    const key = v + ':' + mode; if (TREE3D[key]) return TREE3D[key];
+  function tree3DSprite(v, mode, pal) {
+    const key = v + ':' + mode + (pal ? ':' + pal.k : ''); if (TREE3D[key]) return TREE3D[key];
     const U = TREE_U, SW = Math.round(2.8 * U), SH = Math.round(3.7 * U), SX = SW / 2, SY = Math.round(1.38 * U);
     const cv = document.createElement('canvas'); cv.width = SW; cv.height = SH; const g = cv.getContext('2d');
     let sd = 1 + v * 97.13; const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
-    const P = mode === 2 ? { bD: '#120e0a', bL: '#2a2219', d: [10, 22, 15], m: [22, 40, 28], l: [40, 64, 46], h: [64, 92, 74], rim: [120, 150, 190] }
+    const P = pal ? pal.P : mode === 2 ? { bD: '#120e0a', bL: '#2a2219', d: [10, 22, 15], m: [22, 40, 28], l: [40, 64, 46], h: [64, 92, 74], rim: [120, 150, 190] }
       : mode === 1 ? { bD: '#2a1e14', bL: '#9a6a42', d: [34, 46, 26], m: [78, 100, 44], l: [150, 160, 66], h: [246, 214, 128], rim: [255, 200, 120] }
       : { bD: '#2c2219', bL: '#7a6046', d: [26, 54, 30], m: [60, 112, 50], l: [126, 178, 76], h: [214, 236, 150], rim: [240, 248, 200] };
     const lerp3 = (a, b, t) => a.map((x, k) => Math.round(x + (b[k] - x) * t));
@@ -11419,7 +11445,18 @@
     g.globalCompositeOperation = 'source-over';
     // dahan yang tampak di celah bawah tajuk
     g.strokeStyle = P.bD; g.lineWidth = 0.02 * U; for (const [ex, ey] of limbs.slice(0, 3)) { g.beginPath(); g.moveTo(SX, trunkTop + 0.04 * U); g.quadraticCurveTo(SX + (ex - SX) * 0.3, trunkTop - 0.05 * U, SX + (ex - SX) * 0.45, trunkTop - 0.18 * U); g.stroke(); }
-    return (TREE3D[key] = { cv, SX, SY, U, SW, SH });
+    let cvS = null; if (pal) { cvS = document.createElement('canvas'); cvS.width = Math.round(SW / 4); cvS.height = Math.round(SH / 4); const gs = cvS.getContext('2d'); gs.imageSmoothingQuality = 'high'; gs.drawImage(cv, 0, 0, cvS.width, cvS.height); } // salinan kecil untuk pohon jauh
+    return (TREE3D[key] = { cv, cvS, SX, SY, U, SW, SH });
+  }
+  // pohon bukit terowongan: sprite pohon 3D yang diwarnai menurut vegetasi lokasi (karst/jati/hutan/pakis) & cahaya sekitar (malam/badai/senja)
+  function tunTreeSprite(FL, v, amb, warm) {
+    const q = amb.map((x) => Math.round(x * 20) / 20), name = FL === TUN_FLORA.jati ? 'j' : FL === TUN_FLORA.hutan ? 'h' : FL === TUN_FLORA.pakis ? 'p' : 'k', k = 'tun' + name + (warm ? 'w' : '') + q.join(',');
+    if (TREE3D[v + ':9:' + k]) return TREE3D[v + ':9:' + k];
+    const B = warm ? { bD: [42, 30, 20], bL: [154, 106, 66], d: [34, 46, 26], m: [78, 100, 44], l: [150, 160, 66], h: [246, 214, 128], rim: [255, 200, 120] } : { bD: [44, 34, 25], bL: [122, 96, 70], d: [26, 54, 30], m: [60, 112, 50], l: [126, 178, 76], h: [214, 236, 150], rim: [240, 248, 200] };
+    const tint = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t), F = FL.f, mul = (a) => a.map((x, i) => Math.max(0, Math.min(255, Math.round(x * q[i]))));
+    const P0 = { bD: B.bD, bL: tint(B.bL, FL === TUN_FLORA.jati ? [170, 150, 120] : B.bL, 0.4), d: tint(B.d, F[1].map((x) => x * 0.45), 0.55), m: tint(B.m, F[0], 0.55), l: tint(B.l, F[2].map((x) => Math.min(255, x * 1.45)), 0.5), h: tint(B.h, F[2].map((x) => Math.min(255, x * 2)), 0.3), rim: B.rim };
+    const P = {}; for (const kk in P0) { const c3 = mul(P0[kk]); P[kk] = kk === 'bD' || kk === 'bL' ? `rgb(${c3})` : c3; }
+    return tree3DSprite(v, 9, { k, P });
   }
   function treeBroadleaf(c, V, sx, base, i, ppm, p) {
     // pohon rindang (mangga/trembesi) 3D: sprite berpencahayaan per helai daun; ukuran & posisi sama dengan versi lama
@@ -18088,6 +18125,15 @@ c.restore();
       if (sc.kind === 'city') {
         // kota: dua lapis gedung bergaya nyata (jauh pudar oleh kabut), pinggiran kota & pepohonan di depan kaki gedung
         const sunR = sunPos(V).x > W / 2, warm = MIS.golden || MIS.dusk || V.p < 0.5 ? '255,196,130' : '255,236,200';
+        if (seaWeight(V) > 0.01) { // kota di tepi pantai: daratan & barisan pohon di bawah kaki gedung menutup laut, jadi gedung tidak tampak 'tenggelam'
+          const lc = scnCtx(C0), y0 = yH - 1.8 * ppm, y1 = yH + 2.6 * ppm, lg = lc.createLinearGradient(0, y0, 0, y1), dk = MIS.golden || MIS.dusk || V.p < 0.5;
+          lg.addColorStop(0, night ? '#22283a' : dk ? '#9a8a86' : '#a8b0a0'); lg.addColorStop(0.45, night ? '#1a2230' : dk ? '#7a7c64' : '#7f9470'); lg.addColorStop(1, night ? '#141c22' : dk ? '#5e6a48' : '#62804e');
+          lc.fillStyle = lg; lc.fillRect(-20, y0, W + 40, y1 - y0);
+          const off = pcOf(V) * 0.16; lc.fillStyle = night ? '#1a2420' : dk ? '#6e7458' : '#6f8a5e';
+          for (let x = -(((off % 7) + 7) % 7) - 7; x < W + 14; x += 7) { const r = hash(Math.round((x + off) / 7) * 1.9), rr = (0.5 + r * 0.6) * ppm; lc.beginPath(); lc.ellipse(x, y0 + 0.3 * ppm, rr * 1.3, rr, 0, 0, 7); lc.fill(); }
+          lc.fillStyle = night ? 'rgba(0,0,0,0.25)' : 'rgba(60,50,40,0.18)'; lc.fillRect(-20, yH + 2.1 * ppm, W + 40, 0.5 * ppm); // tanggul pantai
+          scnFlush(C0, lc, V, { from: sc.from - 260, to: sc.to + 260 }, 0.16, 320); // daratan sudah penuh sebelum gedung pertama muncul
+        }
         for (const [par, sc2, n, haze, yo] of [[0.16, 0.55, 18, 0.55, -1.2], [0.3, 0.8, 14, 0.18, 0]]) {
           const off = pcOf(V) * par, period = 2400, kOff = Math.floor(off / period);
           for (let k = -1; k < Math.ceil(W / period) + 2; k++) {
