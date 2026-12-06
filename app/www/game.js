@@ -3580,7 +3580,9 @@
     },
   };
   function playCine(clip, done) {
-    const box = $('cine'), v = $('cineVid');
+    const box = $('cine'); let v = $('cineVid');
+    const pv = CINE_PRE[clip.src]; let ready = false; delete CINE_PRE[clip.src];
+    if (v && pv && pv !== v && pv.readyState >= 2) { pv.id = 'cineVid'; pv.className = v.className; v.replaceWith(pv); v = pv; ready = true; } // pakai video yang sudah diunduh di latar
     if (!clip || !box || !v || navigator.webdriver) { done(); return; }
     let over = false, guard = 0;
     const end = () => { if (over) return; over = true; clearTimeout(guard); box.classList.add('out'); box.classList.remove('on');
@@ -3589,12 +3591,19 @@
     if (window.RN_i18n) window.RN_i18n.walk(cap);
     box.hidden = false; requestAnimationFrame(() => box.classList.add('on'));
     v.onended = end; v.onerror = end; $('cineSkip').onclick = end;
-    v.muted = Sound.muted ? true : false; v.volume = 0.8; v.src = clip.src;
-    guard = setTimeout(() => { if (v.readyState < 2) end(); }, 4000); // jaringan lambat: langsung main
+    v.muted = Sound.muted ? true : false; v.volume = 0.8; if (!ready) v.src = clip.src; else v.currentTime = 0;
+    guard = setTimeout(() => { if (v.readyState < 2) end(); }, ready ? 4000 : 9000); // jaringan lambat: lewati bila video tak kunjung siap
     v.oncanplay = () => clearTimeout(guard);
     const pr = v.play(); if (pr && pr.catch) pr.catch(() => { v.muted = true; v.play().catch(end); });
   }
-  const cineOf = (kind) => (MIS && !MIS.free && !MIS.daily && CUTS[MIS.id] ? CUTS[MIS.id][kind] : null);
+  const cineOf = (kind) => { if (!MIS || MIS.daily) return null;
+    if (MIS.free) { const F = MIS.free, C = CUTS[F.base]; return kind === 'mid' && C && C.mid && (F.train === 'asli' || F.train === 'argo') ? C.mid : null; } // Mode Bebas: adegan jembatan tetap diputar bila keretanya Argo Senja
+    return CUTS[MIS.id] ? CUTS[MIS.id][kind] : null; };
+  // video adegan tengah misi diunduh di latar sejak misi dimulai, agar langsung tampil saat kereta tiba di jembatan
+  const CINE_PRE = {};
+  function preloadCine() { const c = cineOf('mid'); if (!c || CINE_PRE[c.src] || navigator.webdriver) return;
+    const pv = document.createElement('video'); pv.setAttribute('playsinline', ''); pv.playsInline = true; pv.preload = 'auto'; pv.muted = true; pv.src = c.src;
+    pv.onerror = () => { delete CINE_PRE[c.src]; }; CINE_PRE[c.src] = pv; try { pv.load(); } catch (e) { /* diunduh saat diputar */ } }
 
   // ---------- akhir misi ----------
   function finish() {
@@ -4912,6 +4921,7 @@
     const L = fx * (0.22 + Math.random() * 0.16), a = force ? force * fx : fx * (0.25 + Math.random() * 0.3), b = Math.min(fx - 1200, a + L);
     ROUTE.shower = { from: a, full: a + L * 0.22, ease: b - L * 0.3, to: b, dry: b + Math.max(600, L * 0.4), msgIn: false, msgOut: false }; }
   function startMission() {
+    try { preloadCine(); } catch (e) { /* video diunduh saat diputar */ }
     try { const md = MIS.dusk || MIS.golden ? 1 : 0; for (let v = 0; v < 5; v++) tree3DSprite(v, md); } catch (e) { /* pohon 3D dibuat saat pertama tampil */ }
     if (ROUTE.tunnel) { const T = ROUTE.tunnel, FL = tunFlora(T), nt = MIS.sky === 'night', sm = !nt && stormNow(T.from) > 0.5, amb = nt ? [0.42, 0.47, 0.62] : sm ? [0.78, 0.8, 0.84] : [1, 1, 1], wm = !nt && !sm && !!(MIS.dusk || MIS.golden);
       const ab = [amb]; if (nt) ab.push([0.13, 0.16, 0.27]); else if (sm) ab.push([0.5, 0.53, 0.58]);
@@ -10874,7 +10884,7 @@
       ridgePath(V, 0.05, gy - 8, gy * 0.42, (u) => 0.18 + 0.1 * Math.sin(u * 0.004) + 0.06 * Math.sin(u * 0.011), V.night ? '#262a48' : mix('#8a76a0', '#9aa6c0', p));
       for (let k = Math.floor((off - 1300 - 700) / 2600); k <= Math.ceil((off + W + 700) / 2600); k++) {
         const vx = 1300 + k * 2600 - off; if (vx < -700 || vx > W + 700) continue;
-        duskMountain(V.c, { x: vx, yb: gy - 6, h: gy * 0.46, w: 540, night: V.night, sunX: sunPos(V).x, seed: k + 5 });
+        duskMountain(V.c, { x: vx, yb: gy - 6, h: gy * 0.3, w: 780, night: V.night, sunX: sunPos(V).x, seed: k + 5 });
       }
     } else
     // gunung berapi jauh
@@ -17660,7 +17670,7 @@
   function drawTruss(V, layer) {
     const b = ROUTE.bridge, { c, X, ppm, gy } = V;
     const x0 = X(b.from), x1 = X(b.to); if (x1 < -40 || x0 > W + 40) return;
-    const far = layer === 'back', dx = far ? 0.9 * ppm : 0, dy = far ? -1.1 * ppm : 0, top = 7.6, CH = 0.8, night = V.night, storm = V.storm, pp = V.p == null ? 1 : V.p;
+    const far = layer === 'back', dx = 0, dy = far ? -1.1 * ppm : 0, top = 7.6, CH = 0.8, night = V.night, storm = V.storm, pp = V.p == null ? 1 : V.p;
     const SC = far ? (night ? { f: '#3a4250', s: '#2a303c', l: '#4a5262' } : storm ? { f: '#6c757b', s: '#565e64', l: '#7f878d' } : { f: mix('#6e7880', '#7e8890', pp), s: mix('#59636b', '#69737a', pp), l: mix('#848e96', '#959fa6', pp) })
       : night ? { f: '#5d6778', s: '#373f4d', l: '#8a94a6', g: '#6a7486', r: '#20262e' } : storm ? { f: '#5f6a72', s: '#3c454c', l: '#8e989f', g: '#6d777e', r: '#23292f' }
       : { f: mix('#55636d', '#66757f', pp), s: mix('#323d46', '#414e58', pp), l: mix('#93a3ae', '#b4c2cb', pp), g: mix('#66747e', '#7b8a94', pp), r: '#232b33' };
