@@ -2005,6 +2005,10 @@
         nz(t, 'bandpass', 1800, 0.7, 0.05, 1.3, sfx, 0.08);
         tone(180, 0.03, 1.2, { at: t, to: 260, glide: 1.1, bus: sfx, type: 'triangle', attack: 0.1 });
       },
+      vigBeep(urgent) { // dengung alarm kewaspadaan: dua nada tinggi, makin cepat & keras bila tak ditanggapi
+        if (!ac || muted) return; const t = ac.currentTime, v = urgent ? 0.07 : 0.045;
+        tone(1320, v, 0.16, { at: t, type: 'square', bus: sfx, attack: 0.004 }); tone(1760, v * 0.8, 0.14, { at: t + 0.17, type: 'square', bus: sfx, attack: 0.004 });
+      },
       pantoTouch() { // 'klak' kepala pantograf menempel kawat + letik + dengung trafo menyala
         if (!ac || muted) return;
         const t = ac.currentTime;
@@ -2592,7 +2596,7 @@
     S.violations.push(text);
     S.comfort = clamp(S.comfort - comfortHit, 0, 100);
     toast(text, 'bad', 3.2, null, 3);
-    const title = key.startsWith('over') ? 'MELEBIHI BATAS KECEPATAN' : key.startsWith('crossing') ? 'LUPA KLAKSON DI PERLINTASAN' : key.startsWith('goat') ? 'HAMPIR MENABRAK KAMBING' : key === 'eleph-horn' ? 'GAJAH PANIK' : key === 'flood' ? 'TERLALU CEPAT DI GENANGAN' : key === 'floodstop' ? 'BERHENTI DI GENANGAN' : 'PELANGGARAN';
+    const title = key.startsWith('over') ? 'MELEBIHI BATAS KECEPATAN' : key.startsWith('crossing') ? 'LUPA KLAKSON DI PERLINTASAN' : key.startsWith('goat') ? 'HAMPIR MENABRAK KAMBING' : key === 'eleph-horn' ? 'GAJAH PANIK' : key === 'flood' ? 'TERLALU CEPAT DI GENANGAN' : key === 'floodstop' ? 'BERHENTI DI GENANGAN' : key === 'vig' ? 'ALAT KEWASPADAAN' : 'PELANGGARAN';
     S.alarm = { t: 0, title, sub: `kenyamanan −${comfortHit}` }; HAPT.buzz([60, 40, 60], 0);
     S.shake = Math.max(S.shake, 0.5);
   }
@@ -2608,7 +2612,7 @@
   }
 
   function setNotch(n, fromUser = true) {
-    if (fromUser) wakeLever(1600);
+    if (fromUser) { wakeLever(1600); vigReset(); }
     n = clamp(Math.round(n), -5, 4);
     if (n === S.notch) return;
     const prev = S.notch;
@@ -2628,9 +2632,21 @@
     renderLever();
   }
 
+  // alat kewaspadaan masinis (Masinis Ahli): bila lama tanpa sentuhan kontrol saat berjalan, alarm berbunyi; tak ditanggapi 7 detik = rem darurat otomatis
+  const VIG_T = 40, VIG_GRACE = 7;
+  function vigReset() { const V = S && S.vig; if (!V) return; V.t = 0; if (V.on) { V.on = false; V.acks++; $('vigAlarm').hidden = true; toast('Kewaspadaan dikonfirmasi.', 'good', 1.4, 'vigok', 1); } }
+  function stepVig(dt) {
+    const V = S.vig; if (!V) return;
+    if (S.mode !== 'play' || S.phase === 'dwell' || S.v < 2) { V.t = 0; if (V.on) { V.on = false; $('vigAlarm').hidden = true; } return; }
+    V.t += dt;
+    if (!V.on && V.t > VIG_T) { V.on = true; V.a = 0; V.beep = 0; $('vigAlarm').hidden = false; HAPT.buzz([30, 30, 30], 0); }
+    if (!V.on) return;
+    V.a += dt; V.beep -= dt; if (V.beep <= 0) { V.beep = V.a > 4 ? 0.3 : 0.6; Sound.vigBeep(V.a > 4); }
+    if (V.a > VIG_GRACE) { V.on = false; V.t = 0; $('vigAlarm').hidden = true; setNotch(-5, false); violation('vig', 'Alat kewaspadaan tidak ditanggapi: rem darurat bekerja otomatis', 8); }
+  }
   function horn() {
     if (!S || S.mode !== 'play') return;
-    Sound.hornStart(); HAPT.buzz(22);
+    vigReset(); Sound.hornStart(); HAPT.buzz(22);
     S.hornFlash = 1.2;
     const KG = (S.kilats || []).find((K) => !K.greet && K.honk && K.x - S.x < 900 && K.x + kilatLen() > S.x - TRAIN_LEN);
     if (KG) { KG.greet = true; KG.reply = 0.55; KG.wave = 6; toast(ROUTE.double.kilat.greetMsg || 'Salam klakson terbalas! Masinis Kilat melambai dari kabinnya.', 'good', 2.6, 'kilat', 2); } // balasan: klakson, kedip lampu & lambaian
@@ -2657,7 +2673,7 @@
   }
 
   function sand() {
-    if (!S || S.mode !== 'play' || (!MIS.rain && !SHW())) return;
+    if (!S || S.mode !== 'play') return; vigReset(); if (!MIS.rain && !SHW()) return;
     if (S.sandT > 0) { toast('Pasir masih bekerja.', 'info', 1.6, 'sandon', 1); return; }
     if (S.sand <= 0) { toast('Pasir habis. Atur tenaga dengan hati-hati.', 'warn', 2.2, 'sandout', 2); return; }
     S.sand--; S.sandT = SAND_TIME;
@@ -2914,7 +2930,7 @@
   }
 
   function raisePanto() {
-    if (!S || S.mode !== 'play' || !ELEC()) return;
+    if (!S || S.mode !== 'play' || !ELEC()) return; vigReset();
     if (S.pantoT >= 1) { toast('Pantograf sudah naik.', 'info', 1.4, 'pantook', 1); return; }
     S.pantoT = 1; Sound.pantoRaise();
     ui.btnPanto.classList.remove('cue'); ui.btnPanto.classList.add('up');
@@ -2939,7 +2955,7 @@
     else toast('Berangkat tepat waktu. Penumpang transit dialihkan ke KA berikutnya.', 'info', 3, null, 3);
   }
   function door() {
-    if (!S || S.mode !== 'play' || MIS.freight) return;
+    if (!S || S.mode !== 'play') return; vigReset(); if (MIS.freight) return;
     if (S.phase === 'dwell') {
       const step = S.dwell.step;
       if (step === 'open') {
@@ -3416,6 +3432,12 @@
         return pk.nose + len > S.x - TRAIN_LEN - 450; });
     }
     for (const e of S.events || []) if (!e.warned && S.x >= e.warnAt) { e.warned = true; radio(e.msg, 6.5, 'Rahmat', 'RH'); HAPT.buzz([16, 40, 16], 0); }
+    for (const e of S.events || []) if (e.kind === 'panto') { // gangguan teknis: pantograf turun sendiri, daya terputus sampai dinaikkan lagi
+      if (!e.fired && S.x >= e.x && S.panto >= 1) { e.fired = true; S.panto = 0; S.pantoT = 0; S.arc = 0.3; Sound.arc(); HAPT.buzz([40, 30, 40], 0);
+        ui.btnPanto.classList.remove('up'); ui.btnPanto.classList.add('cue'); S.alarm = { t: 0, title: 'PANTOGRAF TURUN', sub: 'daya listrik terputus' };
+        radio('Pantograf turun sendiri: ada ranting tersangkut di kawat. Biarkan kereta meluncur, lalu naikkan lagi pantograf dengan tombol Pantograf.', 6.5, 'Rahmat', 'RH'); }
+      else if (e.fired && !e.fixed && S.panto >= 1) { e.fixed = true; S.coins += 15; toast('Pantograf kembali menempel. Gangguan tertangani: +15 koin.', 'good', 2.6, null, 3); } }
+    stepVig(dt);
     stepChat(dt);
     if (S.x >= ROUTE.bufferStop - 0.5) fail(`Kereta menabrak penahan di ujung rel ${titleCase(finalStation().name)}.`);
 
@@ -4121,7 +4143,7 @@
       const cell = (lbl, v, b, old) => `<div class="rrec-c${b && old !== undefined ? ' new' : ''}"><small>${lbl}</small><b>${v}</b><em>${b ? (old === undefined ? 'rekor pertama' : 'REKOR BARU') : old === undefined ? 'belum ada rekor' : 'rekor ' + old}</em></div>`;
       const fmtLate = (l) => (l <= 0 ? `${fmtDur(-l)} lebih awal` : `terlambat ${fmtDur(l)}`);
       recHtml = `<div class="rrec"><div class="rrec-h">Lembar rekor · percobaan ke-${N.runs}</div>${cell('Rata-rata henti', `${fmtM(cur.stop || 0)} m`, better.stop, R0.stop === undefined ? undefined : fmtM(R0.stop) + ' m')}${cell('Kenyamanan', `${cur.comfort}%`, better.comfort, R0.comfort === undefined ? undefined : R0.comfort + '%')}${cell('Tiba akhir', fmtLate(cur.late || 0), better.late, R0.late === undefined ? undefined : fmtLate(R0.late))}</div>`; }
-    const evHtml = (S.events || []).length ? `<div class="revents"><b>Kejadian acak:</b> ${S.events.map((e) => e.kind === 'tsr' ? `perbaikan rel ${e.z.limit} km/h` : e.kind === 'sig' ? `gangguan sinyal ${e.z.limit} km/h` : e.kind === 'dispatch' ? `KA sambungan: ${S.dispatch === 'wait' ? 'ditunggu' : S.dispatch === 'go' ? 'berangkat tepat waktu' : 'belum diputuskan'}` : 'kambing di rel').join(' · ')}</div>` : '';
+    const evHtml = (S.events || []).length ? `<div class="revents"><b>Kejadian acak:</b> ${S.events.map((e) => e.kind === 'tsr' ? `perbaikan rel ${e.z.limit} km/h` : e.kind === 'sig' ? `gangguan sinyal ${e.z.limit} km/h` : e.kind === 'dispatch' ? `KA sambungan: ${S.dispatch === 'wait' ? 'ditunggu' : S.dispatch === 'go' ? 'berangkat tepat waktu' : 'belum diputuskan'}` : e.kind === 'panto' ? `pantograf turun${e.fired ? (e.fixed ? ' · dinaikkan lagi' : ' · belum dinaikkan') : ''}` : 'kambing di rel').join(' · ')}</div>` : '';
     const kis = !S.failReason ? kisahFresh() : [];
     const kisHtml = kis.length ? `<div class="rkisah">${kis.map((q) => kisahCard(q.a, q.c, q.i, true)).join('')}</div>` : '';
     return medalHtml + recHtml + evHtml + kisHtml;
@@ -5001,6 +5023,7 @@
     // stasiun antara berpenumpang: tempat keputusan dispatcher (tunggu KA sambungan atau berangkat)
     const midSt = MIS.freight ? [] : st.map((q, i) => [q, i]).filter(([q, i]) => i > 0 && !q.final && !q.pass && i < st.length - 1);
     const pool = (R.lineSpeed >= 180 ? ['tsr', 'sig'] : ['tsr', 'goat', 'sig']).concat(midSt.length && !DILEMMAS[MIS.id] ? ['dispatch', 'dispatch'] : []); // misi berdilema cerita: tanpa dispatch acak
+    if (ELEC()) pool.push('panto'); // kereta listrik: pantograf bisa turun mendadak (ranting tersangkut / kawat bergetar)
     const n = Math.random() < 0.45 ? 2 : 1, kinds = [];
     while (kinds.length < n && pool.length) { const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; if (!kinds.includes(k)) kinds.push(k); }
     if (typeof window !== 'undefined' && window.__evForce) kinds.splice(0, kinds.length, ...window.__evForce);
@@ -5010,6 +5033,7 @@
         const lim = R.lineSpeed >= 200 ? 120 : R.lineSpeed >= 100 ? 60 : 40, z = { from: x, to: x + 600, limit: lim, label: 'gangguan sinyal', tsr: true, sigFault: true };
         const wa = x - Math.max(1400, R.lineSpeed * 9); R.zones = R.zones.concat([z]); RAND_EV.push({ kind, x, warnAt: wa, z,
           msg: `PK ke masinis: gangguan persinyalan ${((x - wa) / 1000).toFixed(1).replace('.', ',')} km di depan. Sinyal darurat kuning berkedip; jalan hati-hati maksimal ${lim} km/h sepanjang 600 m.` }); continue; }
+      if (kind === 'panto') { const x = pick(200); if (x === null) continue; RAND_EV.push({ kind, x, warnAt: Infinity, fired: false, fixed: false }); continue; } // gangguan teknis tanpa pemberitahuan: harus ditangani saat itu juga
       if (kind === 'dispatch') { if (!midSt.length) continue; const [q, si] = midSt[Math.floor(Math.random() * midSt.length)]; if (RAND_EV.some((e) => e.kind === 'dispatch')) continue;
         RAND_EV.push({ kind, si, x: q.x, warnAt: Math.max(st[0].x + 60, q.x - 1500), msg: `PK: KA sambungan ke ${titleCase(q.name)} terlambat sekitar 2 menit. Di ${titleCase(q.name)} nanti kamu yang memutuskan: tunggu penumpang transit, atau berangkat tepat waktu.` }); continue; }
       if (kind === 'tsr') { const x = pick(250); if (x === null) continue;
@@ -5052,6 +5076,8 @@
     fitStrip();
     renderLever();
     S.expert = expertOn && expertAllowed(MIS);
+    S.vig = S.expert && !MIS.tutorial ? { t: 0, on: false, a: 0, beep: 0, acks: 0 } : null; $('vigAlarm').hidden = true;
+    if (S.vig) setTimeout(() => { if (S && S.vig && S.mode === 'play') toast('Masinis Ahli: alat kewaspadaan aktif. Bila alarm WASPADA berbunyi, sentuh kontrol apa pun.', 'info', 3.2, 'vigon', 2); }, 2500);
     ui.hud.classList.toggle('expert', S.expert);
     $('btnSand').hidden = !MIS.rain && !SHW();
     ui.btnDoor.hidden = !!MIS.freight;
@@ -5079,6 +5105,8 @@
   // klakson ditahan: berbunyi selama tombol ditekan
   ui.btnHorn.addEventListener('pointerdown', (e) => { e.preventDefault(); Sound.init(); ui.btnHorn.classList.add('pressed'); horn(); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => ui.btnHorn.addEventListener(ev, () => { ui.btnHorn.classList.remove('pressed'); Sound.hornStop(); }));
+  $('vigAlarm').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); vigReset(); });
+  $('vigAlarm').addEventListener('click', () => vigReset());
   ui.btnHorn.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); horn(); } });
   ui.btnHorn.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') Sound.hornStop(); });
   window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'h') Sound.hornStop(); });
@@ -5160,6 +5188,7 @@
     else if (k === 'v') toggleView();
     else if (k === 'd' || k === 'enter') door();
     else if (k === 'a') sand();
+    else if (k === 'k') vigReset();
     else if (k === 'escape' || k === 'p') pause();
     Sound.init();
   });

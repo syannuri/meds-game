@@ -1514,3 +1514,8 @@ body.cabfull #lever { background-color: rgba(8, 12, 18, 0.45); border-radius: 22
 .sh-preview img { max-height: 74vh; max-width: 88vw; transform: rotate(-1deg); }
 #btnShareRes { margin-top: 10px; }
 #btnShareRes[hidden] { display: none; }
+.vig-alarm { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%); z-index: 30; display: grid; gap: 2px; justify-items: center; padding: 12px 26px; border-radius: 16px; border: 2px solid #ffd35a; background: rgba(140, 20, 16, 0.88); color: #fff; font: 800 13px var(--body); cursor: pointer; box-shadow: 0 0 0 0 rgba(255, 80, 60, 0.7); animation: vigPulse 0.6s infinite; -webkit-tap-highlight-color: transparent; }
+.vig-alarm b { font-family: var(--display); font-size: 30px; letter-spacing: 0.12em; color: #ffd35a; }
+.vig-alarm small { font-size: 11px; opacity: 0.85; font-weight: 600; }
+.vig-alarm[hidden] { display: none; }
+@keyframes vigPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 80, 60, 0.7); } 50% { box-shadow: 0 0 0 14px rgba(255, 80, 60, 0); background: rgba(190, 30, 22, 0.92); } }

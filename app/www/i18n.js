@@ -710,7 +710,7 @@
 "Peta misi Jawa dan Sumatra. Ketuk rute untuk menyorot, ketuk lagi untuk memilih.": "Mission map of Java and Sumatra. Tap a route to highlight it, tap again to select.",
 "Misi sebelumnya": "Previous missions",
 "Misi berikutnya": "Next missions",
-"Tanpa peta jalur, panduan titik henti, dan petunjuk. Koin ×1,5.": "No route map, stopping guide or hints. Coins ×1.5.",
+"Tanpa peta jalur, panduan titik henti, dan petunjuk. Alat kewaspadaan aktif. Koin ×1,5.": "No route map, stopping guide or hints. Vigilance alarm on. Coins ×1.5.",
 "lewat": "past",
 "kurang": "short",
 "tepat waktu": "on time",
