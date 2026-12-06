@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/banner.jpg" alt="Rel Nusantara: a long Argo Senja train crossing the red Kali Kuto truss bridge at sunset" width="100%">
+<img src="docs/banner.jpg" alt="Rel Nusantara: a long Argo Senja train crossing an arched river viaduct at sunset" width="100%">
 
 # Rel Nusantara · Driver's Edition
 
