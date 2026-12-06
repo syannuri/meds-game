@@ -4189,6 +4189,7 @@
     return `<div class="rcert"><i>🎓</i><div><b>SERTIFIKAT BARU · ${q.title}</b><small>Uchie: "Sudah kutandatangani, Anett. ${q.name} sekarang bisa kamu lihat di Garasi."</small></div></div>`;
   }
   function showResult() {
+    if (!SHARE.shot || SHARE.run !== S) { shareSnap(); SHARE.run = S; }
     // kereta listrik: bonus koin untuk masinis hemat energi (rem regeneratif mengembalikan ≥ 20% energi)
     const regenPct = ELEC() && S.kwh > 1 ? Math.round((S.regen / S.kwh) * 100) : 0;
     const ecoBonus = ELEC() && !S.failReason && regenPct >= 20 ? 80 : 0;
@@ -4248,6 +4249,11 @@
     if (ELEC()) tiles.push(['ENERGI', `${Math.round(S.kwh)} kWh`, ecoBonus ? 'ok' : '', `regen ${Math.round(S.regen)} kWh (${regenPct}%)${ecoBonus ? ' · +80 hemat' : ' · target 20%'}`]);
     const rep = travelReport(r), gs = saveGhost(rep, r.failed), cert = earnCert(r), spec = earnSpecial(r, rep), trust = earnTrust(rep, r), regs = earnRegulars(r);
     const kar = karRecord(r, rep);
+    { const fin = S.stops.find((q) => q.name === finalStation().name), late = fin ? fin.clock - fin.sched : null, best = S.stops.concat(S.loads || []).reduce((m, q) => Math.min(m, Math.abs(q.offset)), Infinity), T = S.trace || { dist: 0 };
+      SHARE.info = { id: MIS.daily ? MIS.base : MIS.id, eyebrow: mid, title: MIS.nick || MIS.title, stars: r.stars, grade: rep.grade, total: rep.total, route: `${ROUTE.stations[0].name} → ${finalStation().name}`.replace(/\b([A-Z])([A-Z]+)\b/g, (m0, a1, b1) => a1 + b1.toLowerCase()),
+        tiles: [['Tiba', late === null ? '–' : late <= 30 ? 'Tepat waktu' : `+${fmtDur(late)}`], ['Nyaman', `${Math.round(S.comfort)}%`], ['Henti terbaik', isFinite(best) ? `${fmtM(best)} m` : '–'], ['Jarak', `${(T.dist / 1000).toFixed(1).replace('.', ',')} km`]],
+        driver: (MIS.driver || DRIVER).name, rank: RANKS[rankOf()].name, date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) };
+      $('btnShareRes').hidden = !!r.failed; $('shPreview').hidden = true; }
     const dec = S.story ? `<div class="rdec"><b>Keputusanmu:</b> ${S.story.o.log}</div>` : '';
     $('resCard').innerHTML = `${trust}${regs ? `<div class="rregs">${regs}</div>` : ''}${dec}${cert}${spec}${reportHTML(rep, gs)}${goalList}
       <table class="rtable">
@@ -5213,6 +5219,59 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     }, 'image/jpeg', 0.92);
   }
+  // ---------- kartu bagikan hasil: foto adegan terakhir + grade, bintang & catatan perjalanan, siap dikirim ke WhatsApp/Instagram ----------
+  const SHARE = { shot: null, info: null, card: null };
+  function shareSnap() { // potret kanvas dunia saat perjalanan berakhir (sebelum layar hasil menutupinya)
+    try { const src = $('world'), w = src.width, h = src.height; if (!w || !h) return; const k = Math.min(1, 1400 / w), oc = document.createElement('canvas'); oc.width = Math.round(w * k); oc.height = Math.round(h * k); oc.getContext('2d').drawImage(src, 0, 0, oc.width, oc.height); SHARE.shot = oc; } catch (e) { SHARE.shot = null; } }
+  const STAR_P = typeof Path2D !== 'undefined' ? new Path2D('M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z') : null;
+  function shareCard(done) {
+    const I = SHARE.info; if (!I) return;
+    const Wc = 1080, Hc = 1350, oc = document.createElement('canvas'); oc.width = Wc; oc.height = Hc; const c = oc.getContext('2d');
+    const DSP = '"Big Shoulders Display", "Plus Jakarta Sans", sans-serif', BDY = '"Plus Jakarta Sans", sans-serif', GOLD = '#f2c45a', CREAM = '#f7f3e8';
+    c.fillStyle = '#0b0f15'; c.fillRect(0, 0, Wc, Hc);
+    const PH = 760; // foto adegan, dipotong memenuhi bidang atas
+    if (SHARE.shot) { const s = SHARE.shot, k = Math.max(Wc / s.width, PH / s.height), dw = s.width * k, dh = s.height * k; c.drawImage(s, (Wc - dw) / 2, (PH - dh) / 2, dw, dh); }
+    else { const g = c.createLinearGradient(0, 0, 0, PH); g.addColorStop(0, '#f0a35a'); g.addColorStop(1, '#3a2a40'); c.fillStyle = g; c.fillRect(0, 0, Wc, PH); }
+    { const g = c.createLinearGradient(0, PH - 300, 0, PH + 2); g.addColorStop(0, 'rgba(11,15,21,0)'); g.addColorStop(1, 'rgba(11,15,21,1)'); c.fillStyle = g; c.fillRect(0, PH - 300, Wc, 302);
+      const t = c.createLinearGradient(0, 0, 0, 170); t.addColorStop(0, 'rgba(7,9,12,0.7)'); t.addColorStop(1, 'rgba(7,9,12,0)'); c.fillStyle = t; c.fillRect(0, 0, Wc, 170); }
+    c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+    c.font = `800 64px ${DSP}`; c.fillStyle = '#f2a516'; c.fillText('REL', 56, 100); const rw = c.measureText('REL ').width; c.fillStyle = CREAM; c.fillText('NUSANTARA', 56 + rw, 100);
+    c.font = `600 26px ${BDY}`; c.fillStyle = 'rgba(247,243,232,0.8)'; c.fillText('EDISI MASINIS · JAWA · SUMATRA', 58, 138);
+    // lencana grade di kanan atas
+    { const cx = Wc - 130, cy = 120, r = 78, gc = { S: '#f6d365', A: '#8fe3ad', B: '#7cc4f2', C: '#f2a516', D: '#e86a5a' }[I.grade] || GOLD;
+      c.fillStyle = 'rgba(7,9,12,0.72)'; c.beginPath(); c.arc(cx, cy, r, 0, 7); c.fill(); c.strokeStyle = gc; c.lineWidth = 7; c.beginPath(); c.arc(cx, cy, r - 6, 0, 7); c.stroke();
+      c.fillStyle = gc; c.textAlign = 'center'; c.font = `900 96px ${DSP}`; c.fillText(I.grade, cx, cy + 30); c.font = `700 22px ${BDY}`; c.fillStyle = CREAM; c.fillText(`nilai ${I.total}`, cx, cy + r + 34); c.textAlign = 'left'; }
+    let y = PH + 6;
+    c.font = `700 28px ${BDY}`; c.fillStyle = GOLD; c.fillText(I.eyebrow.toUpperCase(), 56, y); y += 84;
+    c.font = `800 80px ${DSP}`; c.fillStyle = CREAM; let tt = I.title; while (c.measureText(tt).width > Wc - 112 && tt.length > 8) tt = tt.slice(0, -2) + '…'; c.fillText(tt, 56, y); y += 24;
+    if (STAR_P) for (let i = 0; i < 3; i++) { c.save(); c.translate(56 + i * 74, y); c.scale(2.7, 2.7); c.fillStyle = i < I.stars ? GOLD : 'rgba(247,243,232,0.18)'; c.fill(STAR_P); c.restore(); }
+    c.font = `600 30px ${BDY}`; c.fillStyle = 'rgba(247,243,232,0.85)'; c.fillText(I.route, 56 + 3 * 74 + 18, y + 46); y += 100;
+    // empat petak catatan
+    const tw = (Wc - 112 - 3 * 18) / 4; I.tiles.forEach(([lab, val], i) => { const x = 56 + i * (tw + 18);
+      c.fillStyle = 'rgba(255,255,255,0.06)'; roundRect(c, x, y, tw, 150, 18); c.fill(); c.strokeStyle = 'rgba(242,196,90,0.28)'; c.lineWidth = 2; roundRect(c, x, y, tw, 150, 18); c.stroke();
+      c.font = `600 22px ${BDY}`; c.fillStyle = 'rgba(247,243,232,0.65)'; c.fillText(lab, x + 20, y + 44);
+      let fs = 54; c.font = `800 ${fs}px ${DSP}`; while (c.measureText(val).width > tw - 36 && fs > 28) { fs -= 2; c.font = `800 ${fs}px ${DSP}`; } c.fillStyle = CREAM; c.fillText(val, x + 20, y + 112); });
+    y += 150 + 40;
+    // kaki: masinis, pangkat, tanggal
+    const finish = () => { c.font = `800 36px ${DSP}`; c.fillStyle = CREAM; c.fillText(`Masinis ${I.driver}`, 56 + 96, y + 40); c.font = `600 24px ${BDY}`; c.fillStyle = 'rgba(247,243,232,0.7)'; c.fillText(`${I.rank} · ${I.date}`, 56 + 96, y + 74);
+      c.textAlign = 'right'; c.font = `700 24px ${BDY}`; c.fillStyle = GOLD; c.fillText('Bisa kamu kalahkan?', Wc - 56, y + 58); c.textAlign = 'left';
+      c.fillStyle = '#f2a516'; c.fillRect(0, Hc - 12, Wc, 12); SHARE.card = oc; done(oc); };
+    const av = new Image(); av.onload = () => { c.save(); c.beginPath(); c.arc(56 + 40, y + 46, 40, 0, 7); c.clip(); c.drawImage(av, 56, y + 6, 80, 80); c.restore(); c.strokeStyle = GOLD; c.lineWidth = 4; c.beginPath(); c.arc(56 + 40, y + 46, 40, 0, 7); c.stroke(); finish(); };
+    av.onerror = finish; av.src = ANETT_IMG;
+  }
+  function shareOpen() { Sound.init(); shareCard((oc) => { $('shImg').src = oc.toDataURL('image/jpeg', 0.9); $('shPreview').hidden = false; }); }
+  function shareSave() {
+    const oc = SHARE.card, I = SHARE.info; if (!oc || !I) return;
+    const name = `rel-nusantara-hasil-${String(I.id).replace(/[^\w-]/g, '')}-${Date.now().toString(36)}.jpg`, text = `Aku baru menyelesaikan ${I.eyebrow} di Rel Nusantara: grade ${I.grade}, ${I.stars} bintang. Bisa kamu kalahkan?`;
+    oc.toBlob(async (blob) => {
+      if (!blob) return;
+      try { const f = new File([blob], name, { type: 'image/jpeg' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Rel Nusantara', text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    }, 'image/jpeg', 0.92);
+  }
+  $('btnShareRes').addEventListener('click', shareOpen);
+  $('shSave').addEventListener('click', shareSave);
+  $('shClose').addEventListener('click', () => { $('shPreview').hidden = true; });
   $('phFilters').innerHTML = PH_FILTERS.map((f) => `<button type="button" class="ph-f" data-f="${f.k}" aria-pressed="false"><i style="filter:${f.css}"></i>${f.n}</button>`).join('');
   $('phFilters').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; PHOTO.filter = b.dataset.f; photoSync(); });
   $('btnPhoto').addEventListener('click', photoOpen);

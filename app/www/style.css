@@ -1509,3 +1509,8 @@ body.cabfull #lever { background-color: rgba(8, 12, 18, 0.45); border-radius: 22
 #rotate .phone { border-color: #f2c45a; box-shadow: 0 0 14px rgba(242, 196, 90, 0.35); }
 #rotate p { color: #f4efe2; }
 #rotate .btn { border-color: rgba(242, 196, 90, 0.6); }
+
+.sh-preview { position: fixed; z-index: 60; }
+.sh-preview img { max-height: 74vh; max-width: 88vw; transform: rotate(-1deg); }
+#btnShareRes { margin-top: 10px; }
+#btnShareRes[hidden] { display: none; }
