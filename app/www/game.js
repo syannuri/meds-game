@@ -4247,13 +4247,14 @@
     ];
     if (ELEC()) tiles.push(['ENERGI', `${Math.round(S.kwh)} kWh`, ecoBonus ? 'ok' : '', `regen ${Math.round(S.regen)} kWh (${regenPct}%)${ecoBonus ? ' · +80 hemat' : ' · target 20%'}`]);
     const rep = travelReport(r), gs = saveGhost(rep, r.failed), cert = earnCert(r), spec = earnSpecial(r, rep), trust = earnTrust(rep, r), regs = earnRegulars(r);
+    const kar = karRecord(r, rep);
     const dec = S.story ? `<div class="rdec"><b>Keputusanmu:</b> ${S.story.o.log}</div>` : '';
     $('resCard').innerHTML = `${trust}${regs ? `<div class="rregs">${regs}</div>` : ''}${dec}${cert}${spec}${reportHTML(rep, gs)}${goalList}
       <table class="rtable">
         <thead><tr><th>Stasiun</th><th>Berhenti</th><th>Tiba / jadwal</th></tr></thead>
         <tbody>${loadRows}${rows}${rivalRow}</tbody>
       </table>
-      <div class="rtiles">${tiles.map(([l, v, cls, sub]) => `<div class="rtile ${cls}"><small>${l}</small><b>${v}</b>${sub ? `<em>${sub}</em>` : ''}</div>`).join('')}</div>${resultExtras()}${viol}${extra}${reward}`;
+      <div class="rtiles">${tiles.map(([l, v, cls, sub]) => `<div class="rtile ${cls}"><small>${l}</small><b>${v}</b>${sub ? `<em>${sub}</em>` : ''}</div>`).join('')}</div>${resultExtras()}${viol}${extra}${kar}${reward}`;
     fitResult();
     showScreen('result');
   }
@@ -4740,6 +4741,83 @@
     let n = 0; while (sc[dateKey(d)]) { n++; d.setDate(d.getDate() - 1); }
     return n;
   }
+  // ---------- Mode Karier Masinis: jadwal dinas harian, gaji, buku catatan seumur karier ----------
+  const KAR_GAJI = { 1: 150000, 2: 200000, 3: 275000, 4: 250000 };
+  const KAR_TWIST = {
+    tepat: { label: 'Tiba tepat waktu di semua stasiun', short: 'tepat waktu', bonus: 50000, ok: () => S.stops.length > 0 && S.stops.every((q) => q.clock - q.sched <= 30) },
+    nyaman: { label: 'Kenyamanan akhir minimal 90%', short: 'nyaman ≥ 90%', bonus: 40000, ok: () => S.comfort >= 90 },
+    henti: { label: 'Semua henti Bagus atau Sempurna', short: 'henti presisi', bonus: 60000, ok: () => S.stops.concat(S.loads || []).length > 0 && S.stops.concat(S.loads || []).every((q) => q.rating.c === 'perfect' || q.rating.c === 'good') },
+    aman: { label: 'Tanpa satu pun pelanggaran', short: 'tanpa pelanggaran', bonus: 40000, ok: () => !S.violations.length },
+  };
+  const fmtRp = (n) => 'Rp ' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const karData = () => { let o = null; try { o = JSON.parse(store.get('rn.karier') || 'null'); } catch (e) { o = null; }
+    return Object.assign({ runs: 0, done: 0, km: 0, sec: 0, stops: 0, sst: 0, perfect: 0, ontime: 0, comfort: 0, vmax: 0, viol: 0, gaji: 0, duties: 0, log: [], duty: {} }, o && typeof o === 'object' ? o : {}); };
+  // dua tugas dinas per hari, dipilih tetap dari tanggal di antara misi yang sudah terbuka
+  function karDuties(d = new Date()) { // jadwal disimpan per tanggal: tetap sama sepanjang hari walau misi baru terbuka
+    const key = dateKey(d); let R = null; try { R = JSON.parse(store.get('rn.karier.jadwal') || 'null'); } catch (e) { R = null; }
+    if (R && R.key === key && Array.isArray(R.list) && R.list.every((q) => MISSIONS[q.id] && KAR_TWIST[q.twist])) return R.list;
+    const list = karRoster(key); store.set('rn.karier.jadwal', JSON.stringify({ key, list })); return list;
+  }
+  function karRoster(key) {
+    const nx = nextMissionId();
+    let pool = MISSION_ORDER.filter((id) => !MISSIONS[id].tutorial && (bestOf(id) > 0 || id === nx));
+    if (pool.length < 2) pool = MISSION_ORDER.filter((id) => bestOf(id) > 0 || id === nx);
+    let h = 7; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const rnd = () => { h = (h * 1103515245 + 12345) >>> 0; return h / 4294967296; };
+    const ids = [], tw = Object.keys(KAR_TWIST);
+    while (ids.length < Math.min(2, pool.length)) { const id = pool[Math.floor(rnd() * pool.length)]; if (!ids.includes(id)) ids.push(id); }
+    const t0 = Math.floor(rnd() * tw.length);
+    return ids.map((id, i) => { let t = tw[(t0 + i * 2) % tw.length]; if (t === 'nyaman' && MISSIONS[id].freight) t = 'aman';
+      const shift = i === 0 ? 'Dinas pagi' : 'Dinas sore', gaji = KAR_GAJI[id[0]] || 150000;
+      return { key, id, twist: t, shift, gaji, bonus: KAR_TWIST[t].bonus }; });
+  }
+  // catat perjalanan ke buku masinis; kembalikan HTML untuk layar hasil
+  function karRecord(r, rep) {
+    if (MIS.free) return '';
+    const K = karData(), T = S.trace || { pts: [], dist: 0 };
+    const km = T.dist / 1000, vmax = T.pts.reduce((a, p) => Math.max(a, p[2]), 0), ok = !r.failed;
+    const stops = S.stops.concat(S.loads || []);
+    K.runs++; K.km += km; K.sec += S.t * TIME_SCALE; K.vmax = Math.max(K.vmax, Math.round(vmax)); K.viol += S.violations.length;
+    let pay = 0, duty = '';
+    if (ok) {
+      K.done++; K.stops += stops.length; K.perfect += stops.filter((q) => q.rating.c === 'perfect').length;
+      K.sst += S.stops.length; K.ontime += S.stops.filter((q) => q.clock - q.sched <= 30).length; K.comfort += S.comfort;
+      pay = Math.max(20000, Math.ceil(km) * 5000);
+      if (!MIS.daily) { const dk = dateKey(new Date()), D = karDuties().find((q) => q.id === MIS.id), got = (K.duty[dk] || []);
+        if (D && !got.includes(D.id)) {
+          const tw = KAR_TWIST[D.twist], met = r.stars >= 1 && tw.ok();
+          if (met) { const g = D.gaji + D.bonus; pay += g; K.duties++; K.duty = { [dk]: got.concat([D.id]) };
+            duty = `<div class="reward ahli kardone"><strong>DINAS SELESAI · ${D.shift.toUpperCase()}</strong> · ${tw.label}. Gaji ${fmtRp(D.gaji)} + bonus ${fmtRp(D.bonus)} masuk tabungan.</div>`; }
+          else duty = `<div class="reward karmiss"><strong>Dinas ${D.shift.toLowerCase()} belum memenuhi syarat</strong> · ${tw.label}. Coba lagi hari ini.</div>`;
+        } }
+    }
+    K.gaji += pay;
+    K.log = [{ t: Date.now(), id: MIS.daily ? MIS.base : MIS.id, daily: !!MIS.daily, ok, grade: rep.grade, km: Math.round(km * 10) / 10, pay }].concat(K.log || []).slice(0, 8);
+    store.set('rn.karier', JSON.stringify(K));
+    return duty + (pay ? `<div class="reward karpay"><strong>Buku masinis:</strong> +${km.toFixed(1).replace('.', ',')} km · uang dinas +${fmtRp(pay)} · tabungan ${fmtRp(K.gaji)}</div>` : '');
+  }
+  function renderKarier() {
+    const el = $('karirBox'); if (!el) return;
+    const K = karData(), pts = totalPoints(), rk = rankOf(pts), nx = RANKS[rk + 1], lo = RANKS[rk].min, pr = nx ? clamp((pts - lo) / (nx.min - lo), 0, 1) : 1;
+    const mastered = MISSION_ORDER.filter((id) => bestOf(id) === 3).length, dk = dateKey(new Date()), got = K.duty[dk] || [];
+    const card = `<section class="karc kcard"><header><div class="kc-av">${PORTRAIT('AN')}</div><div><b>${DRIVER.name}</b><small><span>${RANKS[rk].name}</span> · <span>Depo Sukamaju</span></small></div><span class="kprog">${pts} poin</span></header>
+      <div class="tmeter"><i style="width:${(pr * 100).toFixed(1)}%"></i></div>
+      <p class="ksub">${nx ? `${nx.min - pts} poin lagi menuju <b>${nx.name}</b> · livery ${nx.livName}` : 'Pangkat tertinggi tercapai'}</p>
+      <div class="kpay"><small>Tabungan gaji</small><b>${fmtRp(K.gaji)}</b><em>${K.duties} dinas tuntas</em></div></section>`;
+    const duties = karDuties();
+    const dutyH = `<section class="karc kduty"><header><div class="kc-av kc-ic">🗓</div><div><b>Jadwal Dinas Hari Ini</b><small><span>${HARI[new Date().getDay()]}, ${new Date().getDate()}/${new Date().getMonth() + 1}</span> · <span>berganti tiap hari</span></small></div><span class="kprog">${duties.filter((q) => got.includes(q.id)).length}/${duties.length}</span></header><ol>${duties.map((q) => {
+      const m = MISSIONS[q.id], done = got.includes(q.id);
+      return `<li class="kch open kd${done ? ' ok' : ''}"><b>${q.shift} · Misi ${q.id} · ${m.nick || m.title}</b><p>Syarat: ${KAR_TWIST[q.twist].label}.</p><div class="krow"><span class="kgaji">${done ? '✓ Tuntas · ' : ''}${fmtRp(q.gaji)} + bonus ${fmtRp(q.bonus)}</span>${done ? '' : `<button type="button" class="btn kgo" data-kar="${q.id}">Berangkat</button>`}</div></li>`; }).join('')}</ol></section>`;
+    const pct = (a, b) => (b ? Math.round(a / b * 100) : 0) + '%';
+    const jam = K.sec / 3600, stat = (l, v) => `<div class="kst"><small>${l}</small><b>${v}</b></div>`;
+    const book = `<section class="karc kbook"><header><div class="kc-av kc-ic">📒</div><div><b>Buku Catatan Masinis</b><small><span>Seluruh perjalanan sejak dinas pertama</span></small></div><span class="kprog">${K.done}</span></header><div class="kstats">
+      ${stat('Jarak', `${K.km.toFixed(1).replace('.', ',')} km`)}${stat('Jam dinas', `${Math.floor(jam)} j ${Math.round((jam % 1) * 60)} m`)}${stat('Selesai', `${K.done}/${K.runs}`)}
+      ${stat('Henti sempurna', `${K.perfect}/${K.stops}`)}${stat('Tepat waktu', pct(K.ontime, K.sst))}${stat('Nyaman rata²', K.done ? Math.round(K.comfort / K.done) + '%' : '–')}
+      ${stat('Laju puncak', `${K.vmax} km/h`)}${stat('Pelanggaran', K.viol)}${stat('Rute 3★', `${mastered}/${MISSION_ORDER.length}`)}</div></section>`;
+    const logH = `<section class="karc klog"><header><div class="kc-av kc-ic">🧾</div><div><b>Riwayat Dinas</b><small><span>Delapan perjalanan terakhir</span></small></div></header>${K.log.length ? `<ol>${K.log.map((q) => { const m = MISSIONS[q.id], d = new Date(q.t);
+      return `<li class="kch open klg${q.ok ? '' : ' fail'}"><b>${d.getDate()}/${d.getMonth() + 1} · ${q.daily ? 'Rute Harian' : 'Misi ' + q.id} · ${m ? m.nick || m.title : ''}</b><p>${q.ok ? `Grade ${q.grade} · ${String(q.km).replace('.', ',')} km · +${fmtRp(q.pay)}` : 'Perjalanan terhenti'}</p></li>`; }).join('')}</ol>` : '<p class="ksub">Belum ada perjalanan tercatat. Ambil dinas pertamamu hari ini.</p>'}</section>`;
+    el.innerHTML = card + dutyH + book + logH;
+  }
   // ---------- Mode Bebas: pilih rute, kereta & suasana sendiri; tanpa kejadian acak, tanpa memengaruhi kemajuan karier ----------
   const FREE_ROUTES = ['1-2', '1-3', '1-4', '1-5', '1-6', '1-7', '2-2', '3-1', '3-2', '3-3', '3-4', '4-1'];
   const FREE_TRAINS = { conv: [['asli', 'Asli'], ['cakra', 'Cakra · diesel'], ['argo', 'Argo Senja · listrik'], ['steam', 'Surya 1912 · uap']], hst: [['asli', 'Asli'], ['hst', 'Kilat'], ['hst2', 'Guntur'], ['halilintar', 'Halilintar']] };
@@ -5171,9 +5249,10 @@
     titleMap.tab = b.dataset.maptab;
     document.querySelectorAll('[data-maptab]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     // tab Misi: daftar karcis; tab Peta/Garasi: kanvas mengisi ruang yang sama (layar judul muat satu halaman)
-    $('mapBox').hidden = titleMap.tab === 'missions' || titleMap.tab === 'kisah'; $('missionList').hidden = titleMap.tab !== 'missions'; $('kisahBox').hidden = titleMap.tab !== 'kisah';
+    $('mapBox').hidden = ['missions', 'kisah', 'karier'].includes(titleMap.tab); $('missionList').hidden = titleMap.tab !== 'missions'; $('kisahBox').hidden = titleMap.tab !== 'kisah'; $('karirBox').hidden = titleMap.tab !== 'karier';
+    if (titleMap.tab === 'karier') { renderKarier(); $('karirBox').scrollTop = 0; }
     if (titleMap.tab === 'kisah') { renderKisah(); $('kisahBox').scrollTop = 0; }
-    $('titleTabLbl').textContent = titleMap.tab === 'missions' ? `${MISSION_ORDER.length} misi · 4 babak` : titleMap.tab === 'map' ? 'Jawa & Sumatra' : titleMap.tab === 'kisah' ? `Kisah Kru · ${KISAH.reduce((n, a) => n + a.ch.filter(kisahOpen).length, 0)}/${KISAH.reduce((n, a) => n + a.ch.length, 0)}` : 'Depo Sukamaju';
+    $('titleTabLbl').textContent = titleMap.tab === 'missions' ? `${MISSION_ORDER.length} misi · 4 babak` : titleMap.tab === 'map' ? 'Jawa & Sumatra' : titleMap.tab === 'karier' ? `Karier · ${RANKS[rankOf()].name}` : titleMap.tab === 'kisah' ? `Kisah Kru · ${KISAH.reduce((n, a) => n + a.ch.filter(kisahOpen).length, 0)}/${KISAH.reduce((n, a) => n + a.ch.length, 0)}` : 'Depo Sukamaju';
   }));
   titleFxInit();
   $('radio').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); $('radio').hidden = true; radioTimer = 0; Sound.ui('dismiss'); });
@@ -5197,6 +5276,7 @@
     if (wide > col && col > 0) h.style.fontSize = (parseFloat(getComputedStyle(h).fontSize) * col / wide * 0.98).toFixed(1) + 'px';
   }
   window.addEventListener('resize', fitLogo); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLogo); setTimeout(fitLogo, 300);
+  $('karirBox').addEventListener('click', (e) => { const b = e.target.closest('[data-kar]'); if (!b) return; Sound.init(); selectMission(b.dataset.kar); showBrief(); });
   $('btnNewLoco').addEventListener('click', () => { titleMap.loco = 'argo'; document.querySelector('[data-maptab="garage"]').click(); });
   $('mapCv').addEventListener('click', (e) => {
     if (titleMap.tab === 'garage') {
@@ -6869,7 +6949,9 @@
             quad(W3(d - 0.12, l0, -0.04), W3(d - 0.12, l1, -0.04), W3(d - 0.12, l1, 0.05), W3(d - 0.12, l0, 0.05), SLPF); quad(W3(d - 0.12, l0, 0.05), W3(d - 0.12, l1, 0.05), W3(d + 0.12, l1, 0.05), W3(d + 0.12, l0, 0.05), Math.floor(wd / 0.65) % 7 === 0 ? mix(SLPT, '#ffffff', 0.08) : SLPT); // bantalan 3D
             if (d < 24) for (const ro of [-0.53, 0.53]) relPad(c, W3, d, o + ro, RPAL); }); }
         for (let k = steps.length - 2; k >= 0; k--) { const a = steps[k], b = steps[k + 1], oa = O(x0 + a), ob = O(x0 + b); if (oa === null || ob === null) continue;
-          add(b, () => { for (const ro of [-0.53, 0.53]) { relSlice(c, W3, a, b, oa + ro, ob + ro, RPAL, Math.sign(ROPT.camO - (oa + ob) / 2 - ro) || 1, a < 24); // rel berprofil sama dengan jalur utama
+          add(Math.max(1.01, a) + 0.005, () => { for (const ro of [-0.53, 0.53]) { relSlice(c, W3, a, b, oa + ro, ob + ro, RPAL, Math.sign(ROPT.camO - (oa + ob) / 2 - ro) || 1, a < 24); // rel berprofil sama dengan jalur utama
+            if (a < 260) { const m0 = W3(a, oa + ro, 0.17), m1 = W3(b, ob + ro, 0.17); if (m0 && m1) { const fr = clamp(a / 120, 0, 1); // kepala rel terang seperti jalur utama: tetap tampak sebagai garis baja di kejauhan
+              c.strokeStyle = night ? 'rgba(200,210,255,0.5)' : `rgba(255,240,216,${(0.75 + fr * 0.2 * SUNK).toFixed(3)})`; c.lineWidth = Math.max(1, 0.034 * m0.k); c.beginPath(); c.moveTo(m0.x, m0.y); c.lineTo(m1.x, m1.y); c.stroke(); } }
             if (a < 24) for (let wd = Math.ceil((x0 + a) / 0.65) * 0.65; wd < x0 + b; wd += 0.65) { const o = O(wd); if (o !== null && wd - x0 > 1.4) relFast(c, W3, wd - x0, o + ro, RPAL, wd - x0 < 14); }
             // kilau matahari rendah di kepala rel stasiun: makin jauh & makin searah matahari makin terang (pantulan sudut landai)
             if (YD.station && SUNK > 0 && !night) { const q = W3((a + b) / 2, (oa + ob) / 2 + ro, 0.16); if (q) { const f = clamp(1 - Math.abs(q.x - SUN.x) / (W * 0.55), 0, 1), fd = clamp(((a + b) / 2 - 4) / 40, 0, 1), al = SUNK * (0.25 + 0.75 * f * f) * (0.35 + 0.65 * fd);
@@ -6882,7 +6964,8 @@
           const pr0 = par(toe) || 0, sg = (i < 0 ? YD.shed.o : YD.sid[i].o) > 0 ? 1 : -1;
           // lidah wesel: dua rel tipis meruncing dari ujung (toe) sepanjang 9 m
           for (let t = 0; t < 9; t += 1) { const x1 = toe + dir * t, x2 = toe + dir * (t + 1), d1 = x1 - x0, d2 = x2 - x0; if (Math.max(d1, d2) < 1.4) continue; const o1 = O(x1), o2 = O(x2); if (o1 === null || o2 === null) continue;
-            add(Math.min(d1, d2) + 0.03, () => { for (const ro of [-0.53, 0.53]) { const w0 = 0.012 + 0.03 * t / 9, w1 = 0.012 + 0.03 * (t + 1) / 9; quad(W3(Math.max(1.4, d1), o1 + ro - w0, 0.17), W3(Math.max(1.4, d2), o2 + ro - w1, 0.17), W3(Math.max(1.4, d2), o2 + ro + w1, 0.17), W3(Math.max(1.4, d1), o1 + ro + w0, 0.17), '#c4ccd0'); } }); }
+            add(Math.max(1.01, Math.min(d1, d2)) + 0.003, () => { for (const ro of [-0.53, 0.53]) { const w0 = 0.012 + 0.03 * t / 9, w1 = 0.012 + 0.03 * (t + 1) / 9; quad(W3(Math.max(1.4, d1), o1 + ro - w0, 0.17), W3(Math.max(1.4, d2), o2 + ro - w1, 0.17), W3(Math.max(1.4, d2), o2 + ro + w1, 0.17), W3(Math.max(1.4, d1), o1 + ro + w0, 0.17), '#c4ccd0');
+              const q1 = W3(Math.max(1.4, d1), o1 + ro, 0.17), q2 = W3(Math.max(1.4, d2), o2 + ro, 0.17); if (q1 && q2) { c.strokeStyle = night ? 'rgba(200,210,255,0.45)' : 'rgba(240,244,246,0.8)'; c.lineWidth = Math.max(0.7, 0.024 * q1.k); c.beginPath(); c.moveTo(q1.x, q1.y); c.lineTo(q2.x, q2.y); c.stroke(); } } }); }
           // mesin penggerak wesel & tuas dengan tanda lingkaran merah-putih
           const dm = toe + dir * 2 - x0; if (dm > 1.4) add(dm + 0.05, () => { const om = pr0 - sg * 2.2, Q = (d1, d2, oo, h1, h2, col) => quad(W3(d1, oo, h1), W3(d2, oo, h1), W3(d2, oo, h2), W3(d1, oo, h2), col);
             Q(dm - 0.6, dm + 0.6, om, 0, 0.55, '#5c6066'); quad(W3(dm - 0.6, om, 0.55), W3(dm + 0.6, om, 0.55), W3(dm + 0.6, om - sg * 0.6, 0.55), W3(dm - 0.6, om - sg * 0.6, 0.55), '#787d84'); Q(dm - 0.6, dm + 0.6, om + 0.005 * sg, 0.42, 0.52, '#f2c230');

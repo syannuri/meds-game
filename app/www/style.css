@@ -1214,6 +1214,28 @@ body.cabfull #lever { background-color: rgba(8, 12, 18, 0.45); border-radius: 22
 .kch.lock { opacity: 0.55; }
 .kch.lock b { color: rgba(247, 243, 232, 0.6); letter-spacing: 0.1em; }
 .kch.unread { box-shadow: inset 3px 0 0 var(--gold2, #f2c45a); }
+.karc .ksub { margin: 2px 2px 0; font-size: 11px; line-height: 1.4; color: rgba(247, 243, 232, 0.75); }
+.karc .ksub b { color: #f6d365; }
+.karc .tmeter { margin: 4px 2px 6px; }
+.kc-av.kc-ic { font-size: 20px; background: rgba(242, 196, 90, 0.14); }
+.kpay { margin-top: 8px; padding: 7px 10px; border-radius: 9px; background: linear-gradient(90deg, rgba(242, 196, 90, 0.18), rgba(242, 196, 90, 0.04)); display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 8px; }
+.kpay small { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(247, 243, 232, 0.65); }
+.kpay b { grid-row: span 2; font-family: var(--display); font-size: 22px; color: #f6d365; }
+.kpay em { font-style: normal; font-size: 10.5px; color: rgba(247, 243, 232, 0.7); }
+.kch.kd .krow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.kch.kd .kgo { flex: 0 0 auto; padding: 5px 14px; font-size: 12px; min-height: 0; }
+.kch.kd .kgaji { font-size: 11.5px; color: #f6d365; font-weight: 700; }
+.kch.kd.ok { box-shadow: inset 3px 0 0 #5fd08a; }
+.kch.kd.ok .kgaji { color: #8fe3ad; }
+.kstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.kst { border-radius: 8px; padding: 5px 7px; background: rgba(255, 255, 255, 0.05); min-width: 0; }
+.kst small { display: block; font-size: 9.5px; line-height: 1.2; color: rgba(247, 243, 232, 0.6); }
+#screenTitle .karir { align-items: start; }
+.karir .karc .kprog { white-space: nowrap; }
+.kst b { display: block; font-family: var(--display); font-size: 16px; color: #f7f3e8; white-space: nowrap; }
+.kch.klg.fail { opacity: 0.6; }
+.reward.karpay { background: rgba(242, 196, 90, 0.1); }
+.reward.karmiss { opacity: 0.85; }
 @media (max-width: 640px) { #screenTitle .kisah { grid-template-columns: 1fr; } }
 .rkisah { margin-top: calc(8px * var(--rk, 1)); display: grid; gap: 6px; }
 .kc { display: flex; gap: 10px; align-items: flex-start; padding: calc(8px * var(--rk, 1)) 10px; border-radius: 10px; background: linear-gradient(90deg, rgba(242, 196, 90, 0.16), rgba(242, 196, 90, 0.04)); border: 1px solid rgba(242, 196, 90, 0.4); text-align: left; animation: kcIn 0.6s 0.9s both cubic-bezier(.2, .9, .3, 1.2); }
