@@ -22,22 +22,26 @@ and even the Surya 1912 steam engine. Read the signals, keep your passengers com
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/menu-utama.jpg" alt="Main menu"><br><sub><b>Main menu</b>: mission cards styled like vintage train tickets, Free Mode, map, garage & crew stories</sub></td>
-    <td width="50%"><img src="docs/screenshots/kokpit-guntur.jpg" alt="Full-screen Guntur cab"><br><sub><b>Full-screen cab</b>: Guntur racing at 288 km/h along an elevated line on a golden afternoon</sub></td>
+    <td width="50%"><img src="docs/screenshots/kokpit-guntur.jpg" alt="Guntur full-screen cab"><br><sub><b>Full-screen cab</b>: Guntur at 252 km/h on the Padi Raya elevated line, on a golden afternoon</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/halilintar-badai.jpg" alt="Halilintar in a storm"><br><sub><b>Halilintar</b> pushing through a storm on the Lengkung Watu viaduct, with wet rails and crosswinds</sub></td>
-    <td><img src="docs/screenshots/kokpit-argo-senja.jpg" alt="Argo Senja cab"><br><sub><b>Argo Senja</b>: electric train cab with a digital dashboard, at dusk near Kota Kencana</sub></td>
+    <td><img src="docs/screenshots/halilintar-badai.jpg" alt="Halilintar in a storm"><br><sub><b>Halilintar</b> at 223 km/h through a storm near Kali Jernih, with rain, wind turbines and a BRAKE board</sub></td>
+    <td><img src="docs/screenshots/jembatan-kali-kencana.jpg" alt="Kali Kencana arch bridge"><br><sub><b>Argo Senja</b> crossing the white steel arch of the Kali Kencana bridge at sunset, reflected in the river</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/surya-uap.jpg" alt="Surya 1912 steam locomotive"><br><sub><b>Surya 1912</b>: a heritage steam locomotive puffing up the Sela slopes</sub></td>
-    <td><img src="docs/screenshots/pagi-cibening.jpg" alt="Morning at Cibening"><br><sub><b>Misty morning</b> at Cibening, with collectible landmark postcards</sub></td>
+    <td><img src="docs/screenshots/kokpit-jembatan-rangka.jpg" alt="Steel truss bridge from the cab"><br><sub><b>Steel truss bridge</b> Batang Sikai from the Kilat cab: riveted box members, portal name plate, wind bracing</sub></td>
+    <td><img src="docs/screenshots/kokpit-stasiun-jatiasri.jpg" alt="Jatiasri station"><br><sub><b>Running through Jatiasri</b>: colonial station building, iron platform canopy, waiting passengers</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/kokpit-malam-takbiran.jpg" alt="Eid eve cab view"><br><sub><b>Takbiran Night Duel</b>: racing the TransKilat bus toward the Lengkung Watu tunnels</sub></td>
-    <td><img src="docs/screenshots/terowongan-malam.jpg" alt="Tunnels at night"><br><sub>Fireworks, the rail tunnel and the bus road tunnel on Eid eve</sub></td>
+    <td><img src="docs/screenshots/terowongan-alas-roban.jpg" alt="Alas Roban tunnel"><br><sub><b>Alas Roban tunnel</b>: the portal on the Argo Senja route, seen from the cab</sub></td>
+    <td><img src="docs/screenshots/kokpit-kota-kencana.jpg" alt="Arriving at Kota Kencana"><br><sub><b>Arriving at Kota Kencana</b>: the grand brick train shed at the end of the line, at dusk</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/kokpit-kilat-menoleh.jpg" alt="Looking around from the cab"><br><sub><b>Look around</b> from the cab by dragging the screen or turning your phone (gyroscope)</sub></td>
+    <td><img src="docs/screenshots/surya-uap.jpg" alt="Surya 1912 steam locomotive"><br><sub><b>Surya 1912</b>: a heritage steam locomotive puffing through the rice fields on the Sela slopes</sub></td>
+    <td><img src="docs/screenshots/malam-takbiran.jpg" alt="Takbiran night"><br><sub><b>Takbiran Night Duel</b>: fireworks over Pasar Lama station on Eid eve</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/kokpit-hujan-lengkung-watu.jpg" alt="Rain at Lengkung Watu"><br><sub><b>Rain at Lengkung Watu</b>: wet rails and a forest cutting leading into the tunnel</sub></td>
     <td><img src="docs/screenshots/mode-bebas.jpg" alt="Free Mode"><br><sub><b>Free Mode</b>: pick your own route, train and atmosphere, with no objectives</sub></td>
   </tr>
 </table>
