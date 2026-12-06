@@ -17670,7 +17670,7 @@
   function drawTruss(V, layer) {
     const b = ROUTE.bridge, { c, X, ppm, gy } = V;
     const x0 = X(b.from), x1 = X(b.to); if (x1 < -40 || x0 > W + 40) return;
-    const far = layer === 'back', dx = far ? 0.9 * ppm : 0, dy = far ? -1.1 * ppm : 0, top = 7.6, CH = 0.8, night = V.night, storm = V.storm, pp = V.p == null ? 1 : V.p;
+    const far = layer === 'back', dx = 0, dy = far ? -1.1 * ppm : 0, top = 7.6, CH = 0.8, night = V.night, storm = V.storm, pp = V.p == null ? 1 : V.p;
     const SC = far ? (night ? { f: '#3a4250', s: '#2a303c', l: '#4a5262' } : storm ? { f: '#6c757b', s: '#565e64', l: '#7f878d' } : { f: mix('#6e7880', '#7e8890', pp), s: mix('#59636b', '#69737a', pp), l: mix('#848e96', '#959fa6', pp) })
       : night ? { f: '#5d6778', s: '#373f4d', l: '#8a94a6', g: '#6a7486', r: '#20262e' } : storm ? { f: '#5f6a72', s: '#3c454c', l: '#8e989f', g: '#6d777e', r: '#23292f' }
       : { f: mix('#55636d', '#66757f', pp), s: mix('#323d46', '#414e58', pp), l: mix('#93a3ae', '#b4c2cb', pp), g: mix('#66747e', '#7b8a94', pp), r: '#232b33' };
