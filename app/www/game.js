@@ -5593,7 +5593,7 @@
         return [v + lamp * 1.25, v + lamp * 0.95, v * 1.05 + lamp * 0.6]; } return ambOut; };
     const WARM = !K.night && !K.storm && (MIS.dusk || MIS.golden || twl > 0.3);
     const BG = fin ? 0.65 : 1; // di dalam: jalur utama juga menambah pendar sorot di lantai & dinding
-    const beam = (d, lat, h) => { if (!K.on || d < 0.5) return 0; const w = 1.8 + 0.09 * d, l = lat - K.bc; return BG * 1.45 * TUN_I(d) * Math.exp(-((l / (w * 1.7)) ** 2)) * Math.exp(-Math.max(0, h - 1.2) / (2 + 0.15 * d)) + 0.1 * TUN_I(d); };
+    const beam = (d, lat, h) => { if (!K.on || d < 0.5) return 0; const w = 1.8 + 0.09 * d, l = lat - K.bc; return (h < 0.35 && K.inTun ? smooth(-1, 28, TT - x0 - d) : 1) * BG * 1.45 * TUN_I(d) * Math.exp(-((l / (w * 1.7)) ** 2)) * Math.exp(-Math.max(0, h - 1.2) / (2 + 0.15 * d)) + 0.1 * TUN_I(d); };
     const LC = [1.25, 1.08, 0.82];
     const lit = (b, d, lat, h, wd, nob) => { const a = ambAt(wd), e = nob ? 0 : beam(d, lat, h); return [Math.min(255, b[0] * (a[0] + e * LC[0])), Math.min(255, b[1] * (a[1] + e * LC[1])), Math.min(255, b[2] * (a[2] + e * LC[2]))]; };
     const shade = (b, d, lat, h, wd, nob) => tRgb(lit(b, d, lat, h, wd, nob));
@@ -5792,8 +5792,14 @@
           items.push({ d: dP + 0.05, fn: () => tube(TF + 0.01, Math.min(TT, TF + 300), TT <= TF + 300 ? true : false, true) });
           items.push({ d: dP, fn: () => (MOD ? portalModern(dP) : portalClassic(dP)) });
           items.push({ d: dP - 0.02, fn: () => wingWalls(TF, -1) });
-        } else if (x0 >= TT && x0 < TT + 130) { for (const it of hillItems(TT, TT + 120)) items.push(it); for (const it of bushes(TT + 6, TT + 120)) items.push(it); items.push({ d: Math.max(0.5, TT + 24 - x0), fn: () => wingWalls(TT, 1) }); }
+        } else if (x0 >= TT - 322 && x0 < TT + 130) { for (const it of hillItems(TT, TT + 120)) items.push(it); for (const it of bushes(TT + 6, TT + 120)) items.push(it); items.push({ d: Math.max(0.5, TT + 24 - x0), fn: () => wingWalls(TT, 1) }); }
       },
+      // menjelang keluar: pemandangan luar asli sudah digambar game; tabung (lantai, rel, dinding, lengkung) menutupnya kecuali lubang keluar, lalu silau siang
+      exitTube() { const dEnd = TT - x0; if (dEnd > 1) { tube(x0 + 1, TT, null, false); // rel & balas game (gaya luar) diteduhkan sesuai cahaya di dalam terowongan, menipis ke mulut keluar
+          const t0 = Math.min(...K.tracks) - 2.3, t1 = Math.max(...K.tracks) + 2.3, ref = Math.max(0.05, ambOut[1]); const ws = []; for (let d = 1; d < dEnd; d += Math.max(1.2, d * 0.07)) ws.push(x0 + d); ws.push(TT);
+          for (let i = ws.length - 2; i >= 0; i--) { const wm = (ws[i] + ws[i + 1]) / 2, a = clamp(1 - ambAt(wm)[1] / ref, 0, 0.82) * smooth(0, 4, TT - wm); if (a < 0.01) continue; fillPts([P3(ws[i], t0, 0.2), P3(ws[i], t1, 0.2), P3(ws[i + 1], t1, 0.2), P3(ws[i + 1], t0, 0.2)], `rgba(10,8,7,${a.toFixed(3)})`); } }
+        this.glare(dEnd); },
+      glare(dEnd) { if (dEnd < 300 && lum > 0.3) { const q = W3(Math.max(1, dEnd), CC, 3.6); if (q) { const R = 7 * q.k + 40, a = lum * (0.35 + 0.5 * smooth(300, 30, dEnd)) * smooth(-2, 14, dEnd); c.save(); c.globalCompositeOperation = 'lighter'; const g2 = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, R); g2.addColorStop(0, `rgba(255,252,240,${a.toFixed(3)})`); g2.addColorStop(0.35, `rgba(255,248,230,${(a * 0.45).toFixed(3)})`); g2.addColorStop(1, 'rgba(255,248,230,0)'); c.fillStyle = g2; c.fillRect(q.x - R, q.y - R, R * 2, R * 2); c.restore(); } } },
       // di dalam: pemandangan luar terpotong lubang keluar (diterangi sorot saat gelap), lalu tabung terowongan
       inside() {
         const dEnd = TT - x0;
@@ -5816,7 +5822,7 @@
     const x0 = st.x - 1.5, EH = 3.4;
     const storm = MIS.sky === 'storm', night = MIS.sky === 'night';
     const p = storm ? 0.6 : night ? 0.35 : dayP(st.clock);
-    const T = ROUTE.tunnel, inTun = !!T && x0 > T.from && x0 < T.to;
+    const T = ROUTE.tunnel, inTunR = !!T && x0 > T.from && x0 < T.to, EXW = inTunR && T.to - x0 < 320, inTun = inTunR && !EXW; // EXW: menjelang keluar, pemandangan luar asli digambar lalu ditutup dinding terowongan
     const fov = REDUCE_MOTION ? 0 : clamp((st.v * 3.6 - 70) / 180, 0, 1); // rasa cepat: pandangan sedikit melebar saat laju tinggi
     const fov2 = REDUCE_MOTION ? 0 : smooth(200, 280, st.v * 3.6); // di atas 200 km/h: pelebaran tambahan
     const f = W * 0.8 * (1 - 0.12 * fov * fov * (3 - 2 * fov) - 0.05 * fov2);
@@ -5852,7 +5858,8 @@
     // ---- langit & bukit jauh (bergeser saat kereta berbelok) ----
     const Vs = { c, gy: hy, p, night, storm, camX: x0 * 0.2 + h0 * 400, ppm: 1, sunX: x0, sunPan: h0 * f };
     const twT = night ? 0 : twiOf(dayP(st.clock)); let TUNC = null;
-    const tunK = () => TUNC || (TUNC = tunCab({ c, W3, x0, T, night, storm, twl: twT, on: night || inTun || storm || twT > 0.25, bc: PO0, inTun, tracks: DBc ? [0, DBc.o] : [0], sky: () => drawSky(Vs) }));
+    const tunK = () => TUNC || (TUNC = tunCab({ c, W3, x0, T, night, storm, twl: twT, on: night || inTunR || storm || twT > 0.25, bc: PO0, inTun, tracks: DBc ? [0, DBc.o] : [0], sky: () => drawSky(Vs) }));
+    let TUNF = null; const tunKF = () => TUNF || (TUNF = tunCab({ c, W3, x0, T, night, storm, twl: twT, on: true, bc: PO0, inTun: true, tracks: DBc ? [0, DBc.o] : [0], sky: () => drawSky(Vs) })); // warna akhir tabung (digambar setelah lapis malam)
     if (!inTun) drawSky(Vs); else { c.fillStyle = '#07090b'; c.fillRect(0, 0, W, H); }
     const pan = h0 * f + CAB_LOOK * f; // langit & latar jauh ikut bergeser saat menoleh
     // cahaya matahari yang memantul ke objek: posisi layar matahari & kekuatannya (rendah = lebih hangat & kuat)
@@ -7642,7 +7649,7 @@
               c.save(); const L2R = p1.x < p0.x, pa = L2R ? p1 : p0, pb = L2R ? p0 : p1; c.translate(pa.x, pa.y); c.rotate(Math.atan2(pb.y - pa.y, pb.x - pa.x)); /* dibaca kiri ke kanan */ const sx = Math.hypot(p1.x - p0.x, p1.y - p0.y) / 7; c.scale(1, Math.min(1, (0.42 * p1.k) / fs) * 0.5 + 0.5);
               c.fillStyle = night ? '#d27ab0' : '#b8378a'; c.font = `italic 900 ${fs}px "Big Shoulders Display", sans-serif`; c.textBaseline = 'middle'; c.fillText('AGRAVEDA', 0, 0, sx * 6.5); c.restore(); } } } }
         if (lead && dn > 3) { // lampu depan memantul di kepala rel jalur 2 di depan moncong (kilau memanjang, makin terang saat gelap/terowongan)
-          const lk = night || inTun ? 1 : 0.18 + 0.5 * kL; c.save(); c.globalCompositeOperation = 'lighter';
+          const lk = night || inTunR ? 1 : 0.18 + 0.5 * kL; c.save(); c.globalCompositeOperation = 'lighter';
           for (const ro of [-0.53, 0.53]) for (let q = 0; q < 14; q++) { const d1 = dn - 1 - q * 2.6, d2 = d1 - 2.4; if (d2 < 1.6) break; const a0 = W3(d1, KO(x0 + d1) + ro, 0.17), a1 = W3(d2, KO(x0 + d2) + ro, 0.17); if (!a0 || !a1) continue;
             const al = lk * 0.75 * Math.exp(-q / 5); c.strokeStyle = `rgba(255,244,214,${al.toFixed(3)})`; c.lineWidth = Math.max(1, 0.035 * a1.k); c.beginPath(); c.moveTo(a0.x, a0.y); c.lineTo(a1.x, a1.y); c.stroke(); }
           c.restore(); }
@@ -7756,22 +7763,23 @@
     { const tw = night ? 0 : twiOf(dayP(st.clock)); if (tw > 0.02 && !inTun) { c.fillStyle = `rgba(8,12,38,${0.52 * tw})`; c.fillRect(0, 0, W, H); } }
     const W3T = (d, o, h) => W3(d, o + playerO(x0 + d), h); // sorot lampu mengikuti jalur yang dilalui kereta (termasuk wesel penyeberang ke jalur 2)
     { const W3 = W3T; const twL = night ? 0 : twiOf(dayP(st.clock)); // petang (siklus waktu): lampu sorot ikut menyala bertahap
-    if (night || inTun || storm || twL > 0.25) {
+    if (night || inTunR || storm || twL > 0.25) {
       if (night && !inTun) { c.fillStyle = 'rgba(8,12,38,0.45)'; c.fillRect(0, 0, W, H); }
       if (storm && !inTun) { c.fillStyle = 'rgba(30,38,46,0.18)'; c.fillRect(0, 0, W, H); }
+      if (EXW) tunKF().exitTube(); // dinding tabung menutup pemandangan luar kecuali lubang keluar
       // sorot lampu kereta: genangan cahaya bertepi lembut di tanah (puncak ±15–25 m di depan, gelap di dekat moncong karena
       // lampu mengarah ke depan), meredup alami ke jauh; kilau kepala rel di bawah berkas; pendar udara halus (lebih tebal saat kabut/hujan)
       c.save(); c.globalCompositeOperation = 'lighter';
-      const KL = (inTun ? 0.85 : night ? 1 : storm ? 0.6 : 0.85 * smooth(0.25, 0.9, twL)) * (CAB_FULL && !inTun ? 0.6 : 1), // layar penuh: tanpa kaca peredam, sorot dikurangi agar rel tetap terlihat
+      const KL = (inTunR ? 0.85 : night ? 1 : storm ? 0.6 : 0.85 * smooth(0.25, 0.9, twL)) * (CAB_FULL && !inTunR ? 0.6 : 1), dTE = inTunR ? T.to - x0 : 0, // layar penuh: tanpa kaca peredam, sorot dikurangi agar rel tetap terlihat
         haze = (MIS.rain || storm ? 1.6 : 1) * (fogAt(x0 + 60) > 0.05 || MIS.sky === 'night' && MIS.mist ? 1.5 : 1);
       const I = (d) => smooth(1.5, 11, d) * (0.5 * Math.exp(-d / 55) + 0.5 * Math.exp(-Math.pow((d - 19) / 15, 2))); // intensitas di tanah
-      const bw = (d) => { const w = 1.7 + d * 0.085; return inTun ? Math.min(4.4, w) : w; }; // di terowongan berkas berhenti di kaki dinding
+      const bw = (d) => { const w = 1.7 + d * 0.085; return d < dTE ? Math.min(4.4, w) : w; }; // di terowongan berkas berhenti di kaki dinding
       const strip = (d, e, wk, a, col) => { const a1 = W3(d, -bw(d) * wk, 0), a2 = W3(d, bw(d) * wk, 0), b1 = W3(e, -bw(e) * wk, 0), b2 = W3(e, bw(e) * wk, 0); if (!a1 || !a2 || !b1 || !b2 || a < 0.004) return;
         const g = c.createLinearGradient(a1.x, 0, a2.x, 0); g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(0.28, `rgba(${col},${(a * 0.45).toFixed(3)})`); g.addColorStop(0.5, `rgba(${col},${a.toFixed(3)})`); g.addColorStop(0.72, `rgba(${col},${(a * 0.45).toFixed(3)})`); g.addColorStop(1, `rgba(${col},0)`);
         c.fillStyle = g; c.beginPath(); c.moveTo(a1.x, a1.y); c.lineTo(a2.x, a2.y); c.lineTo(b2.x, b2.y); c.lineTo(b1.x, b1.y); c.closePath(); c.fill(); };
-      const DMAX = Math.min(FAR, night || inTun ? 230 : 170);
+      const DMAX = Math.min(FAR, night || inTunR ? 230 : 170);
       for (let d = 1.6; d < DMAX; ) { const e = Math.min(DMAX, d + 1.2 + d * 0.07), m = (d + e) / 2, fade = 1 - smooth(DMAX * 0.6, DMAX, m);
-        if (!inTun) strip(d, e, 3.6, 0.06 * KL * I(m) * fade, '255,206,140'); // cahaya sebar tipis ke sawah/bahu di kiri-kanan
+        if (m > dTE) strip(d, e, 3.6, 0.06 * KL * I(m) * fade, '255,206,140'); // cahaya sebar tipis ke sawah/bahu di kiri-kanan
         strip(d, e, 2.0, 0.16 * KL * I(m) * fade, '255,214,150'); // pendar luas yang tumpah ke bahu rel
         strip(d, e, 1, 0.78 * KL * I(m) * fade, '255,238,200'); // berkas utama
         d = e; }
@@ -7785,13 +7793,13 @@
         c.fillStyle = ag; c.beginPath(); c.arc(0, 0, rx, 0, 7); c.fill(); c.restore();
         const hg = c.createRadialGradient(vB.x, vB.y, 0, vB.x, vB.y, W * 0.07); hg.addColorStop(0, `rgba(255,240,205,${(0.16 * KL * haze).toFixed(3)})`); hg.addColorStop(1, 'rgba(255,240,205,0)'); c.fillStyle = hg; c.fillRect(vB.x - W * 0.07, vB.y - W * 0.07, W * 0.14, W * 0.14); }
       // terowongan: dinding dekat ikut tersinari pantulan berkas (cahaya tidak berhenti tajam di kaki dinding)
-      if (inTun) { const wq = W3(14, 0, 2.5); if (wq) { const wg = c.createRadialGradient(wq.x, wq.y, 0, wq.x, wq.y, W * 0.55); wg.addColorStop(0, `rgba(255,226,180,${(0.08 * KL).toFixed(3)})`); wg.addColorStop(1, 'rgba(255,226,180,0)'); c.fillStyle = wg; c.fillRect(0, 0, W, H); } }
+      if (inTunR && dTE > 14) { const wq = W3(14, 0, 2.5); if (wq) { const wg = c.createRadialGradient(wq.x, wq.y, 0, wq.x, wq.y, W * 0.55); wg.addColorStop(0, `rgba(255,226,180,${(0.08 * KL).toFixed(3)})`); wg.addColorStop(1, 'rgba(255,226,180,0)'); c.fillStyle = wg; c.fillRect(0, 0, W, H); } }
       c.restore();
     } }
 
     // lampu sorot saat berkabut/berembun: dua berkas bervolume yang melebar & memudar di dalam kabut, pendar hamburan di kejauhan,
     // butir embun berkilau melayang di dalam berkas (mendekat seiring laju), genangan cahaya lembut di tanah & kilau kepala rel
-    if (fog > 0.05 && !inTun) { const W3 = W3T; const dark = night || storm || twiOf(dayP(st.clock)) > 0.25, K = fog * (dark ? 1 : 0.6) * (CAB_FULL ? 0.55 : 1), wc = dark ? '255,236,196' : '255,246,226';
+    if (fog > 0.05 && !inTunR) { const W3 = W3T; const dark = night || storm || twiOf(dayP(st.clock)) > 0.25, K = fog * (dark ? 1 : 0.6) * (CAB_FULL ? 0.55 : 1), wc = dark ? '255,236,196' : '255,246,226';
       c.save(); c.globalCompositeOperation = 'lighter';
       for (const sd of [-1, 1]) for (const [hh, a0] of [[0.55, 0.08], [1.05, 0.13], [1.6, 0.09], [2.3, 0.05]]) {
         const A = W3(2.6, sd * 0.78 - 0.25, 0.95), B = W3(2.6, sd * 0.78 + 0.25, 0.95), C2 = W3(62, sd * 1.4 + 3.4, hh), D = W3(62, sd * 1.4 - 3.4, hh); if (!A || !B || !C2 || !D) continue;
@@ -7806,14 +7814,14 @@
         const q = W3(d, lat, h); if (!q) continue; const a = K * 0.55 * Math.exp(-d / 18) * (0.5 + 0.5 * Math.sin(tNow * 3 + i)), r = Math.max(0.6, 0.025 * q.k); if (a < 0.01) continue;
         const g = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, r * 3); g.addColorStop(0, `rgba(255,255,250,${a.toFixed(3)})`); g.addColorStop(1, 'rgba(255,255,250,0)'); c.fillStyle = g; c.fillRect(q.x - r * 3, q.y - r * 3, r * 6, r * 6); } // butir embun di dalam berkas
       c.restore(); }
-    if (HSTCAB && !inTun && !night && !storm) drawHstLight(c, { hy, p, pan, st, sun: sunPos(Vs) });
-    if (!inTun && !night && !storm) drawFlare(c, sunPos(Vs), HSTCAB ? 0.8 : 0.85, st.v, x0, hy);
-    applyGrade(c, { gy: hy + EH * f / 40, ppm: f / 40, tf: inTun ? 1 : 0, cab: true, night, storm, sun: SUN });
+    if (HSTCAB && !inTunR && !night && !storm) drawHstLight(c, { hy, p, pan, st, sun: sunPos(Vs) });
+    if (!inTunR && !night && !storm) drawFlare(c, sunPos(Vs), HSTCAB ? 0.8 : 0.85, st.v, x0, hy);
+    applyGrade(c, { gy: hy + EH * f / 40, ppm: f / 40, tf: inTunR ? clamp((T.to - x0) / 50, 0, 1) : 0, cab: true, night, storm, sun: SUN });
     if (BOARD_GLOW.length) { const fgB = fogAt(x0 + 40); if (night || fgB > 0.2 || storm) { c.save(); c.globalAlpha = night ? 0.88 : 0.72; for (const a of BOARD_GLOW) stationBoard(c, a[0], a[1], a[2], a[3], a[4], a[5], { ...a[6], night: true }); c.restore(); } BOARD_GLOW.length = 0; }
-    cabZoomBlur(c, cx - Math.tan(clamp(CAB_LOOK, -1.2, 1.2)) * f, hy, inTun || !MBLUR.on ? 0 : Math.min(1.25, 0.5 * fov2 + 0.3 * smooth(200, 300, st.v * 3.6)) * Math.max(0, 1 - Math.abs(CAB_LOOK) / 0.55)); // pusat kabur = titik hilang arah laju (bergeser saat menoleh) // kabur gerak radial benda dekat di tepi pandangan
+    cabZoomBlur(c, cx - Math.tan(clamp(CAB_LOOK, -1.2, 1.2)) * f, hy, inTunR || !MBLUR.on ? 0 : Math.min(1.25, 0.5 * fov2 + 0.3 * smooth(200, 300, st.v * 3.6)) * Math.max(0, 1 - Math.abs(CAB_LOOK) / 0.55)); // pusat kabur = titik hilang arah laju (bergeser saat menoleh) // kabur gerak radial benda dekat di tepi pandangan
     // ---- kabin: kaca depan, pilar, dasbor ----
     if (CAB_FULL) { // layar penuh: tanpa wiper, bingkai & dasbor; saat hujan tetap ada tetes di kaca yang terdorong angin ke atas & ke samping
-      if (MIS.rain && !inTun) { const now = performance.now() / 1000, kmh = st.v * 3.6, wind = clamp(kmh / 140, 0, 1);
+      if (MIS.rain && !inTunR) { const now = performance.now() / 1000, kmh = st.v * 3.6, wind = clamp(kmh / 140, 0, 1);
         for (let k = 0; k < 46; k++) { const life = 2.5 + hash(k * 1.7) * 3, t = ((now + hash(k * 3.1) * life) % life) / life, x0r = hash(k * 5.3 + Math.floor((now + hash(k * 3.1) * life) / life) * 0.37);
           const x = (x0r + (x0r - 0.5) * t * wind * 0.5) * W, y = (hash(k * 7.9 + Math.floor((now + hash(k * 3.1) * life) / life)) * 0.85 - t * wind * 0.35) * H, rr = (3 + hash(k * 2.2) * 6) * W / 900 * (0.6 + 0.4 * Math.min(1, t * 4));
           if (y < -10) continue; const g = c.createRadialGradient(x - rr * 0.3, y - rr * 0.35, 0, x, y, rr); g.addColorStop(0, 'rgba(255,255,255,0.6)'); g.addColorStop(0.55, 'rgba(170,185,195,0.3)'); g.addColorStop(0.85, 'rgba(40,52,62,0.4)'); g.addColorStop(1, 'rgba(255,255,255,0.25)');
@@ -9232,20 +9240,14 @@
     const xf = cab ? st.x : st.x - 12, inT = xf > T.from && xf < T.to, now = performance.now() / 1000;
     if (TUNFX.rt !== ROUTE) { TUNFX.rt = ROUTE; TUNFX.inT = inT; TUNFX.t = -99; }
     if (inT !== TUNFX.inT) { TUNFX.inT = inT; TUNFX.t = now; }
-    const age = now - TUNFX.t, kr = REDUCE_MOTION ? 0.4 : 1;
+    const age = now - TUNFX.t, kr = REDUCE_MOTION ? 0.4 : 1, nt = MIS.sky === 'night', sm = MIS.sky === 'storm' || stormNow(st.x) > 0.5;
+    const day = nt ? 0 : sm ? 0.35 : 1 - 0.85 * twiOf(dayP(st.clock)); // keluar ke malam: mata tidak silau; ke siang: silau penuh
     c.save();
-    if (inT && age < 1.2) { const k = Math.exp(-age / 0.32) * kr; c.fillStyle = `rgba(0,0,0,${(0.75 * k).toFixed(3)})`; c.fillRect(-20, -20, W + 40, H + 40); } // gelap pekat sesaat setelah masuk
-    if (!inT && age < 2.4) { const k = Math.exp(-age / 0.55) * kr; // keluar: silau putih menyilaukan lalu memudar (mata menyesuaikan)
+    if (inT && age < 1.2) { const k = Math.exp(-age / 0.32) * kr * (0.35 + 0.65 * day); c.fillStyle = `rgba(0,0,0,${(0.75 * k).toFixed(3)})`; c.fillRect(-20, -20, W + 40, H + 40); } // gelap pekat sesaat setelah masuk (lebih ringan bila di luar sudah gelap)
+    if (!inT && age < 2.4 && day > 0.05) { const k = Math.exp(-age / 0.55) * kr * day; // keluar: silau putih menyilaukan lalu memudar (mata menyesuaikan)
       c.globalCompositeOperation = 'screen'; const g = c.createRadialGradient(W * 0.5, H * 0.38, 0, W * 0.5, H * 0.38, Math.max(W, H) * 0.8);
       g.addColorStop(0, `rgba(255,252,238,${(0.95 * k).toFixed(3)})`); g.addColorStop(0.5, `rgba(255,246,222,${(0.7 * k).toFixed(3)})`); g.addColorStop(1, `rgba(255,236,200,${(0.45 * k).toFixed(3)})`);
       c.fillStyle = g; c.fillRect(-20, -20, W + 40, H + 40); c.globalCompositeOperation = 'source-over'; }
-    if (inT && cab && !REDUCE_MOTION && xf > T.from + 25 && xf < T.to - 70) { // lampu dinding terowongan melesat dari titik hilang ke tepi kaca (tidak di mulut terowongan yang terang)
-      const cx = W * 0.5, cy = H * 0.4, kmh = st.v * 3.6, len = clamp(kmh / 200, 0.1, 1);
-      c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
-      for (let q = 0; q < 6; q++) { const ph = (((st.x + q * 5) % 30) + 30) % 30 / 30, r0 = Math.pow(ph, 2.2) * W * 0.75, r1 = r0 + W * 0.05 * (0.4 + len) * (0.3 + ph);
-        for (const a of [Math.PI * 0.93, Math.PI * 0.07]) { const dx = Math.cos(a), dy = -Math.sin(a) * 0.35 + 0.18; c.strokeStyle = `rgba(255,214,150,${(0.7 * ph).toFixed(3)})`; c.lineWidth = 1 + ph * 3.5;
-          c.beginPath(); c.moveTo(cx + dx * r0, cy + dy * r0); c.lineTo(cx + dx * r1, cy + dy * r1); c.stroke(); } }
-      c.globalCompositeOperation = 'source-over'; }
     c.restore();
   }
   // ---------- kabur gerak radial di tepi pandangan kabin (benda dekat: tiang, pohon, rumput) di atas 200 km/h ----------
