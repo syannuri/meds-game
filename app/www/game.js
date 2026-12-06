@@ -3575,7 +3575,7 @@
   const CUTS = {
     '3-1': {
       intro: { src: 'argo-intro.mp4', sub: 'Babak 3 · Ekspres Jawa', title: 'Argo Senja', line: 'Sukamaju → Kota Kencana · berangkat 16.50' },
-      mid: { src: 'argo-jembatan.mp4', at: 11210, sub: 'Kilometer 11', title: 'Jembatan Kali Kencana', line: 'Melesat di atas sungai saat matahari terbenam' },
+      mid: { src: 'argo-jembatan.mp4', at: 7710, sub: 'Kilometer 7', title: 'Jembatan Kali Kuto', line: 'Melesat di atas sungai saat matahari terbenam' },
       outro: { src: 'argo-outro.mp4', sub: 'Tiba petang', title: 'Kota Kencana', line: 'Lampu kota menyambut Argo Senja' },
     },
   };
