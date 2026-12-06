@@ -5581,6 +5581,7 @@
     return { TF, TT, CC, TS, FW, env, hillH, cutW, cutWm, cutH, FL: tunFlora(T) };
   }
   // K: { c, W3, x0, T, night, storm, twl, on, bc, inTun, sky() }
+  const TUN_SEE = 1000; // jarak pandang ke mulut keluar dari dalam terowongan (m)
   function tunCab(K) {
     const { c, W3, x0, T } = K, G = tunGeo(T), { TF, TT, CC, TS, FW, hillH, cutW, cutWm, cutH, FL } = G, OUT = -1e9, MOD = !!T.modern;
     const P3 = (wd, o, h) => W3(wd - x0, o, h);
@@ -5799,11 +5800,11 @@
           const t0 = Math.min(...K.tracks) - 2.3, t1 = Math.max(...K.tracks) + 2.3, ref = Math.max(0.05, ambOut[1]); const ws = []; for (let d = 1; d < dEnd; d += Math.max(1.2, d * 0.07)) ws.push(x0 + d); ws.push(TT);
           for (let i = ws.length - 2; i >= 0; i--) { const wm = (ws[i] + ws[i + 1]) / 2, a = clamp(1 - ambAt(wm)[1] / ref, 0, 0.82) * smooth(0, 4, TT - wm); if (a < 0.01) continue; fillPts([P3(ws[i], t0, 0.2), P3(ws[i], t1, 0.2), P3(ws[i + 1], t1, 0.2), P3(ws[i + 1], t0, 0.2)], `rgba(10,8,7,${a.toFixed(3)})`); } }
         this.glare(dEnd); },
-      glare(dEnd) { if (dEnd < 300 && lum > 0.3) { const q = W3(Math.max(1, dEnd), CC, 3.6); if (q) { const R = 7 * q.k + 40, a = lum * (0.35 + 0.5 * smooth(300, 30, dEnd)) * smooth(-2, 14, dEnd); c.save(); c.globalCompositeOperation = 'lighter'; const g2 = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, R); g2.addColorStop(0, `rgba(255,252,240,${a.toFixed(3)})`); g2.addColorStop(0.35, `rgba(255,248,230,${(a * 0.45).toFixed(3)})`); g2.addColorStop(1, 'rgba(255,248,230,0)'); c.fillStyle = g2; c.fillRect(q.x - R, q.y - R, R * 2, R * 2); c.restore(); } } },
+      glare(dEnd) { if (dEnd < TUN_SEE && lum > 0.3) { const q = W3(Math.max(1, dEnd), CC, 3.6); if (q) { const R = 7 * q.k + 40, a = lum * (0.14 * smooth(TUN_SEE, TUN_SEE - 200, dEnd) + 0.21 * smooth(TUN_SEE - 200, 300, dEnd) + 0.5 * smooth(300, 30, dEnd)) * smooth(-2, 14, dEnd); c.save(); c.globalCompositeOperation = 'lighter'; const g2 = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, R); g2.addColorStop(0, `rgba(255,252,240,${a.toFixed(3)})`); g2.addColorStop(0.35, `rgba(255,248,230,${(a * 0.45).toFixed(3)})`); g2.addColorStop(1, 'rgba(255,248,230,0)'); c.fillStyle = g2; c.fillRect(q.x - R, q.y - R, R * 2, R * 2); c.restore(); } } },
       // di dalam: pemandangan luar terpotong lubang keluar (diterangi sorot saat gelap), lalu tabung terowongan
       inside() {
         const dEnd = TT - x0;
-        if (dEnd < 320) { const hole = RING.map(([l, h]) => P3(TT, l, h));
+        if (dEnd < TUN_SEE) { const hole = RING.map(([l, h]) => P3(TT, l, h)); // lubang keluar terlihat sepanjang terowongan lurus
           if (!hole.some((q) => !q)) { c.save(); c.beginPath(); pathPts(hole); c.clip();
             K.sky(); const hz = W3(400, CC, 0), gy0 = hz ? hz.y : H * 0.45, gc = tRgb(lit(FL === TUN_FLORA.jati ? [128, 134, 76] : [92, 132, 70], 300, 50, 0, OUT, true)); c.fillStyle = gc; c.fillRect(0, gy0, W, H - gy0);
             const its = [...hillItems(TT, TT + 120), ...bushes(TT + 6, TT + 120)];
@@ -5811,8 +5812,8 @@
             its.push({ d: TT - x0, fn: () => { const ws = []; for (let d = dEnd; d < dEnd + 240; d += Math.max(0.8, d * 0.05)) ws.push(x0 + d); for (let i = ws.length - 2; i >= 0; i--) for (const tl of K.tracks) trackSlice(ws[i], ws[i + 1], tl, false); groundBeam(ws); } });
             its.sort((a, b) => b.d - a.d).forEach((it) => it.fn());
             c.restore(); } }
-        tube(x0 + 1, Math.min(TT, x0 + 300), dEnd > 300 ? false : null, false);
-        if (dEnd < 300 && lum > 0.3) { const q = W3(dEnd, CC, 3.6); if (q) { const R = 7 * q.k + 40, a = lum * (0.35 + 0.5 * smooth(300, 30, dEnd)); c.save(); c.globalCompositeOperation = 'lighter'; const g2 = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, R); g2.addColorStop(0, `rgba(255,252,240,${a.toFixed(3)})`); g2.addColorStop(0.35, `rgba(255,248,230,${(a * 0.45).toFixed(3)})`); g2.addColorStop(1, 'rgba(255,248,230,0)'); c.fillStyle = g2; c.fillRect(q.x - R, q.y - R, R * 2, R * 2); c.restore(); } }
+        tube(x0 + 1, Math.min(TT, x0 + TUN_SEE), dEnd > TUN_SEE ? false : null, false);
+        this.glare(dEnd);
       },
     };
   }
