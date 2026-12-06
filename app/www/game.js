@@ -6949,7 +6949,9 @@
             quad(W3(d - 0.12, l0, -0.04), W3(d - 0.12, l1, -0.04), W3(d - 0.12, l1, 0.05), W3(d - 0.12, l0, 0.05), SLPF); quad(W3(d - 0.12, l0, 0.05), W3(d - 0.12, l1, 0.05), W3(d + 0.12, l1, 0.05), W3(d + 0.12, l0, 0.05), Math.floor(wd / 0.65) % 7 === 0 ? mix(SLPT, '#ffffff', 0.08) : SLPT); // bantalan 3D
             if (d < 24) for (const ro of [-0.53, 0.53]) relPad(c, W3, d, o + ro, RPAL); }); }
         for (let k = steps.length - 2; k >= 0; k--) { const a = steps[k], b = steps[k + 1], oa = O(x0 + a), ob = O(x0 + b); if (oa === null || ob === null) continue;
-          add(b, () => { for (const ro of [-0.53, 0.53]) { relSlice(c, W3, a, b, oa + ro, ob + ro, RPAL, Math.sign(ROPT.camO - (oa + ob) / 2 - ro) || 1, a < 24); // rel berprofil sama dengan jalur utama
+          add(Math.max(1.01, a) + 0.005, () => { for (const ro of [-0.53, 0.53]) { relSlice(c, W3, a, b, oa + ro, ob + ro, RPAL, Math.sign(ROPT.camO - (oa + ob) / 2 - ro) || 1, a < 24); // rel berprofil sama dengan jalur utama
+            if (a < 260) { const m0 = W3(a, oa + ro, 0.17), m1 = W3(b, ob + ro, 0.17); if (m0 && m1) { const fr = clamp(a / 120, 0, 1); // kepala rel terang seperti jalur utama: tetap tampak sebagai garis baja di kejauhan
+              c.strokeStyle = night ? 'rgba(200,210,255,0.5)' : `rgba(255,240,216,${(0.75 + fr * 0.2 * SUNK).toFixed(3)})`; c.lineWidth = Math.max(1, 0.034 * m0.k); c.beginPath(); c.moveTo(m0.x, m0.y); c.lineTo(m1.x, m1.y); c.stroke(); } }
             if (a < 24) for (let wd = Math.ceil((x0 + a) / 0.65) * 0.65; wd < x0 + b; wd += 0.65) { const o = O(wd); if (o !== null && wd - x0 > 1.4) relFast(c, W3, wd - x0, o + ro, RPAL, wd - x0 < 14); }
             // kilau matahari rendah di kepala rel stasiun: makin jauh & makin searah matahari makin terang (pantulan sudut landai)
             if (YD.station && SUNK > 0 && !night) { const q = W3((a + b) / 2, (oa + ob) / 2 + ro, 0.16); if (q) { const f = clamp(1 - Math.abs(q.x - SUN.x) / (W * 0.55), 0, 1), fd = clamp(((a + b) / 2 - 4) / 40, 0, 1), al = SUNK * (0.25 + 0.75 * f * f) * (0.35 + 0.65 * fd);
@@ -6962,7 +6964,8 @@
           const pr0 = par(toe) || 0, sg = (i < 0 ? YD.shed.o : YD.sid[i].o) > 0 ? 1 : -1;
           // lidah wesel: dua rel tipis meruncing dari ujung (toe) sepanjang 9 m
           for (let t = 0; t < 9; t += 1) { const x1 = toe + dir * t, x2 = toe + dir * (t + 1), d1 = x1 - x0, d2 = x2 - x0; if (Math.max(d1, d2) < 1.4) continue; const o1 = O(x1), o2 = O(x2); if (o1 === null || o2 === null) continue;
-            add(Math.min(d1, d2) + 0.03, () => { for (const ro of [-0.53, 0.53]) { const w0 = 0.012 + 0.03 * t / 9, w1 = 0.012 + 0.03 * (t + 1) / 9; quad(W3(Math.max(1.4, d1), o1 + ro - w0, 0.17), W3(Math.max(1.4, d2), o2 + ro - w1, 0.17), W3(Math.max(1.4, d2), o2 + ro + w1, 0.17), W3(Math.max(1.4, d1), o1 + ro + w0, 0.17), '#c4ccd0'); } }); }
+            add(Math.max(1.01, Math.min(d1, d2)) + 0.003, () => { for (const ro of [-0.53, 0.53]) { const w0 = 0.012 + 0.03 * t / 9, w1 = 0.012 + 0.03 * (t + 1) / 9; quad(W3(Math.max(1.4, d1), o1 + ro - w0, 0.17), W3(Math.max(1.4, d2), o2 + ro - w1, 0.17), W3(Math.max(1.4, d2), o2 + ro + w1, 0.17), W3(Math.max(1.4, d1), o1 + ro + w0, 0.17), '#c4ccd0');
+              const q1 = W3(Math.max(1.4, d1), o1 + ro, 0.17), q2 = W3(Math.max(1.4, d2), o2 + ro, 0.17); if (q1 && q2) { c.strokeStyle = night ? 'rgba(200,210,255,0.45)' : 'rgba(240,244,246,0.8)'; c.lineWidth = Math.max(0.7, 0.024 * q1.k); c.beginPath(); c.moveTo(q1.x, q1.y); c.lineTo(q2.x, q2.y); c.stroke(); } } }); }
           // mesin penggerak wesel & tuas dengan tanda lingkaran merah-putih
           const dm = toe + dir * 2 - x0; if (dm > 1.4) add(dm + 0.05, () => { const om = pr0 - sg * 2.2, Q = (d1, d2, oo, h1, h2, col) => quad(W3(d1, oo, h1), W3(d2, oo, h1), W3(d2, oo, h2), W3(d1, oo, h2), col);
             Q(dm - 0.6, dm + 0.6, om, 0, 0.55, '#5c6066'); quad(W3(dm - 0.6, om, 0.55), W3(dm + 0.6, om, 0.55), W3(dm + 0.6, om - sg * 0.6, 0.55), W3(dm - 0.6, om - sg * 0.6, 0.55), '#787d84'); Q(dm - 0.6, dm + 0.6, om + 0.005 * sg, 0.42, 0.52, '#f2c230');
