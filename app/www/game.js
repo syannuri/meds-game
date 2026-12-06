@@ -2393,7 +2393,12 @@
   // dinaikkan lagi bila sudah lancar cukup lama. 'rn.gfx' = 'high' mengunci resolusi penuh.
   const MBLUR = { on: store.get('rn.mblur') !== '0' }; // kabur gerak kokpit di kecepatan tinggi (bisa dimatikan di layar judul)
   const GFX = { q: 1, fx: 0, slow: 0, fast: 0, lock: store.get('rn.gfx') === 'high' || store.get('rn.gfx') === 'low', mode: store.get('rn.gfx') === 'high' ? 'high' : store.get('rn.gfx') === 'low' ? 'low' : 'auto' }; if (GFX.mode === 'low') { GFX.q = 0.6; GFX.fx = 1; } // q = skala resolusi; fx = tingkat pengurangan efek berat (0 penuh, 1 hemat, 2 hemat-lanjut) bila resolusi sudah minimum
-  const wantDPR = () => Math.max(1, Math.min(2, window.devicePixelRatio || 1) * GFX.q);
+  // skala piksel kanvas. Mode otomatis/hemat dibatasi anggaran ~1,6 juta piksel (setara layar HP 2x), agar layar laptop besar atau retina
+  // tidak menggambar 2-5 juta piksel tiap frame; browser memperbesar hasilnya. Mode Tinggi tetap resolusi penuh layar
+  const PX_BUDGET = 1.6e6;
+  let UDPR = 1; // kanvas antarmuka ringan (peta menu, garasi, efek judul, konfeti): tetap resolusi asli layar
+  const wantDPR = () => { const area = Math.max(1, cv.clientWidth * cv.clientHeight), cap = GFX.mode === 'high' ? 9 : Math.sqrt(PX_BUDGET / area);
+    return Math.round(Math.max(0.5, Math.min(2, window.devicePixelRatio || 1, cap) * GFX.q) * 100) / 100; };
   let mode = 'title';
   let radioDur = 1, trainScr = null;
   let camFast = 0;
@@ -2476,7 +2481,7 @@
   }
 
   function resize() {
-    DPR = wantDPR();
+    DPR = wantDPR(); UDPR = Math.min(2, window.devicePixelRatio || 1);
     W = cv.clientWidth; H = cv.clientHeight;
     if (!W || !H) return;
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
@@ -4089,13 +4094,13 @@
   function confetti() {
     const cv2 = $('confetti'); if (!cv2 || REDUCE_MOTION) return;
     const host = ui.screens.result, w = host.clientWidth, h = host.clientHeight;
-    cv2.width = Math.round(w * DPR); cv2.height = Math.round(h * DPR);
+    cv2.width = Math.round(w * UDPR); cv2.height = Math.round(h * UDPR);
     const c = cv2.getContext('2d'), cols = ['#d83a2e', '#f7f3e8', '#f2a516', '#ffd36b', '#2bb3a3'];
     const ps = Array.from({ length: 140 }, (_, i) => ({ x: w * (0.15 + Math.random() * 0.3), y: h * 0.38, vx: (Math.random() - 0.35) * 520, vy: -260 - Math.random() * 420, r: Math.random() * 6.3, vr: (Math.random() - 0.5) * 14, s: 4 + Math.random() * 5, col: cols[i % cols.length], f: Math.random() * 6 }));
     let t0 = performance.now(), last = t0;
     const tick = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; const age = (now - t0) / 1000;
-      c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, w, h);
+      c.setTransform(UDPR, 0, 0, UDPR, 0, 0); c.clearRect(0, 0, w, h);
       for (const p of ps) {
         p.vy += 620 * dt; p.vx *= 1 - 1.2 * dt; p.vy *= 1 - 0.6 * dt; p.x += p.vx * dt + Math.sin(age * 6 + p.f) * 18 * dt; p.y += p.vy * dt; p.r += p.vr * dt;
         c.save(); c.globalAlpha = Math.max(0, Math.min(1, 3.2 - age)); c.translate(p.x, p.y); c.rotate(p.r); c.scale(1, Math.abs(Math.cos(age * 5 + p.f)) + 0.15);
@@ -4507,9 +4512,9 @@
   function drawTitleFx(dt) {
     const cvf = TFX.cv; if (!cvf || cvf.offsetParent === null) return;
     const w = cvf.clientWidth, h = cvf.clientHeight; if (!w || !h) return;
-    if (cvf.width !== Math.round(w * DPR) || cvf.height !== Math.round(h * DPR)) { cvf.width = Math.round(w * DPR); cvf.height = Math.round(h * DPR); }
+    if (cvf.width !== Math.round(w * UDPR) || cvf.height !== Math.round(h * UDPR)) { cvf.width = Math.round(w * UDPR); cvf.height = Math.round(h * UDPR); }
     const c = cvf.getContext('2d'); TFX.t += dt; const t = TFX.t, still = REDUCE_MOTION;
-    c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, w, h); c.globalCompositeOperation = 'lighter';
+    c.setTransform(UDPR, 0, 0, UDPR, 0, 0); c.clearRect(0, 0, w, h); c.globalCompositeOperation = 'lighter';
     // cahaya lembut mengikuti jari
     if (TFX.near && TFX.px >= 0) { const g = c.createRadialGradient(TFX.px, TFX.py, 0, TFX.px, TFX.py, 160); g.addColorStop(0, 'rgba(255,190,90,0.13)'); g.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = g; c.fillRect(TFX.px - 160, TFX.py - 160, 320, 320); }
     for (const m of TFX.motes) {
@@ -4548,12 +4553,12 @@
   function drawTitleMap(dt) {
     const cvm = $('mapCv'); if (!cvm || cvm.offsetParent === null) return;
     titleMap.t += dt;
-    const r = cvm.getBoundingClientRect(), w = Math.round(r.width * DPR), h = Math.round(r.height * DPR);
+    const r = cvm.getBoundingClientRect(), w = Math.round(r.width * UDPR), h = Math.round(r.height * UDPR);
     if (!w || !h) return;
     if (cvm.width !== w || cvm.height !== h) { cvm.width = w; cvm.height = h; }
     const c = cvm.getContext('2d'), t = titleMap.t;
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h);
-    if (titleMap.tab === 'garage') { c.setTransform(DPR, 0, 0, DPR, 0, 0); drawGarage(c, w / DPR, h / DPR, t); return; }
+    if (titleMap.tab === 'garage') { c.setTransform(UDPR, 0, 0, UDPR, 0, 0); drawGarage(c, w / UDPR, h / UDPR, t); return; }
     // peta 540x390 dipotong tengah agar mengisi kanvas
     const sea = c.createLinearGradient(0, 0, 0, h); sea.addColorStop(0, '#1e5668'); sea.addColorStop(1, '#14404f');
     c.fillStyle = sea; c.fillRect(0, 0, w, h);
@@ -19018,10 +19023,12 @@ c.restore();
   let acc = 0;
   const PERF = { ms: 0, max: 0, n: 0, gap: 0, tick: 0 }; if (typeof window !== 'undefined') window.__gfx = GFX; // gap = jarak antar-frame (ms): ukuran kelancaran yang sebenarnya, termasuk waktu perender // waktu menggambar satu frame (rata-rata bergerak & puncak), untuk pengujian & pengaturan kualitas
   function frame(now) {
+    // batas ~60 fps: layar laptop 120/144 Hz tidak perlu menggambar dua kali lebih banyak frame
+    if (now - (frame.lt || -1e9) < 12) { requestAnimationFrame(frame); return; } frame.lt = now;
     if (last) { const dg = Math.min(250, now - last); PERF.gap += (dg - PERF.gap) * (1 - Math.exp(-dg / 350)); } // rata-rata berbasis waktu: bereaksi dalam ±1 detik walau fps rendah
     if (!GFX.lock && mode === 'play' && now - (PERF.chk || 0) > 1000) { PERF.chk = now; // periksa tiap detik (bukan tiap 45 frame: di HP lambat itu bisa 30 detik)
       // berat: turunkan resolusi dulu; bila sudah minimum (atau layar DPR 1), kurangi efek berat bertahap. Sangat berat (< 18 fps): langsung turun satu tingkat. Ringan lagi: efek dipulihkan dulu, lalu resolusi
-      if (PERF.gap > 30) { GFX.fast = 0; if (++GFX.slow >= (PERF.gap > 55 ? 1 : 2)) { GFX.slow = 0; if (GFX.q > 0.6 && wantDPR() > 1) GFX.q = Math.max(0.6, GFX.q - 0.2); else if (GFX.fx < 2) GFX.fx++; } }
+      if (PERF.gap > 30) { GFX.fast = 0; if (++GFX.slow >= (PERF.gap > 55 ? 1 : 2)) { GFX.slow = 0; if (GFX.q > 0.6 && wantDPR() > 0.6) GFX.q = Math.max(0.6, GFX.q - 0.2); else if (GFX.fx < 2) GFX.fx++; } }
       else if (PERF.gap < 19) { GFX.slow = 0; if (++GFX.fast >= 6) { GFX.fast = 0; if (GFX.fx > 0) GFX.fx--; else if (GFX.q < 1) GFX.q = Math.min(1, GFX.q + 0.2); } }
       else { GFX.slow = 0; GFX.fast = 0; }
     }
