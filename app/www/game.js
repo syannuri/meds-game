@@ -3580,7 +3580,9 @@
     },
   };
   function playCine(clip, done) {
-    const box = $('cine'), v = $('cineVid');
+    const box = $('cine'); let v = $('cineVid');
+    const pv = CINE_PRE[clip.src]; let ready = false; delete CINE_PRE[clip.src];
+    if (v && pv && pv !== v && pv.readyState >= 2) { pv.id = 'cineVid'; pv.className = v.className; v.replaceWith(pv); v = pv; ready = true; } // pakai video yang sudah diunduh di latar
     if (!clip || !box || !v || navigator.webdriver) { done(); return; }
     let over = false, guard = 0;
     const end = () => { if (over) return; over = true; clearTimeout(guard); box.classList.add('out'); box.classList.remove('on');
@@ -3589,12 +3591,19 @@
     if (window.RN_i18n) window.RN_i18n.walk(cap);
     box.hidden = false; requestAnimationFrame(() => box.classList.add('on'));
     v.onended = end; v.onerror = end; $('cineSkip').onclick = end;
-    v.muted = Sound.muted ? true : false; v.volume = 0.8; v.src = clip.src;
-    guard = setTimeout(() => { if (v.readyState < 2) end(); }, 4000); // jaringan lambat: langsung main
+    v.muted = Sound.muted ? true : false; v.volume = 0.8; if (!ready) v.src = clip.src; else v.currentTime = 0;
+    guard = setTimeout(() => { if (v.readyState < 2) end(); }, ready ? 4000 : 9000); // jaringan lambat: lewati bila video tak kunjung siap
     v.oncanplay = () => clearTimeout(guard);
     const pr = v.play(); if (pr && pr.catch) pr.catch(() => { v.muted = true; v.play().catch(end); });
   }
-  const cineOf = (kind) => (MIS && !MIS.free && !MIS.daily && CUTS[MIS.id] ? CUTS[MIS.id][kind] : null);
+  const cineOf = (kind) => { if (!MIS || MIS.daily) return null;
+    if (MIS.free) { const F = MIS.free, C = CUTS[F.base]; return kind === 'mid' && C && C.mid && (F.train === 'asli' || F.train === 'argo') ? C.mid : null; } // Mode Bebas: adegan jembatan tetap diputar bila keretanya Argo Senja
+    return CUTS[MIS.id] ? CUTS[MIS.id][kind] : null; };
+  // video adegan tengah misi diunduh di latar sejak misi dimulai, agar langsung tampil saat kereta tiba di jembatan
+  const CINE_PRE = {};
+  function preloadCine() { const c = cineOf('mid'); if (!c || CINE_PRE[c.src] || navigator.webdriver) return;
+    const pv = document.createElement('video'); pv.setAttribute('playsinline', ''); pv.playsInline = true; pv.preload = 'auto'; pv.muted = true; pv.src = c.src;
+    pv.onerror = () => { delete CINE_PRE[c.src]; }; CINE_PRE[c.src] = pv; try { pv.load(); } catch (e) { /* diunduh saat diputar */ } }
 
   // ---------- akhir misi ----------
   function finish() {
@@ -4912,6 +4921,7 @@
     const L = fx * (0.22 + Math.random() * 0.16), a = force ? force * fx : fx * (0.25 + Math.random() * 0.3), b = Math.min(fx - 1200, a + L);
     ROUTE.shower = { from: a, full: a + L * 0.22, ease: b - L * 0.3, to: b, dry: b + Math.max(600, L * 0.4), msgIn: false, msgOut: false }; }
   function startMission() {
+    try { preloadCine(); } catch (e) { /* video diunduh saat diputar */ }
     try { const md = MIS.dusk || MIS.golden ? 1 : 0; for (let v = 0; v < 5; v++) tree3DSprite(v, md); } catch (e) { /* pohon 3D dibuat saat pertama tampil */ }
     if (ROUTE.tunnel) { const T = ROUTE.tunnel, FL = tunFlora(T), nt = MIS.sky === 'night', sm = !nt && stormNow(T.from) > 0.5, amb = nt ? [0.42, 0.47, 0.62] : sm ? [0.78, 0.8, 0.84] : [1, 1, 1], wm = !nt && !sm && !!(MIS.dusk || MIS.golden);
       const ab = [amb]; if (nt) ab.push([0.13, 0.16, 0.27]); else if (sm) ab.push([0.5, 0.53, 0.58]);
