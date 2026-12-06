@@ -2395,7 +2395,7 @@
   const GFX = { q: 1, fx: 0, slow: 0, fast: 0, lock: store.get('rn.gfx') === 'high' || store.get('rn.gfx') === 'low', mode: store.get('rn.gfx') === 'high' ? 'high' : store.get('rn.gfx') === 'low' ? 'low' : 'auto' }; if (GFX.mode === 'low') { GFX.q = 0.6; GFX.fx = 1; } // q = skala resolusi; fx = tingkat pengurangan efek berat (0 penuh, 1 hemat, 2 hemat-lanjut) bila resolusi sudah minimum
   // skala piksel kanvas. Mode otomatis/hemat dibatasi anggaran ~1,6 juta piksel (setara layar HP 2x), agar layar laptop besar atau retina
   // tidak menggambar 2-5 juta piksel tiap frame; browser memperbesar hasilnya. Mode Tinggi tetap resolusi penuh layar
-  const PX_BUDGET = 1.6e6;
+  const PX_BUDGET = 2.4e6; // 1080p tetap tajam (1x); layar lebih besar & retina dibatasi
   let UDPR = 1; // kanvas antarmuka ringan (peta menu, garasi, efek judul, konfeti): tetap resolusi asli layar
   const wantDPR = () => { const area = Math.max(1, cv.clientWidth * cv.clientHeight), cap = GFX.mode === 'high' ? 9 : Math.sqrt(PX_BUDGET / area);
     return Math.round(Math.max(0.5, Math.min(2, window.devicePixelRatio || 1, cap) * GFX.q) * 100) / 100; };
@@ -8168,8 +8168,8 @@
   const rgbA = (cc) => { const n = colNum(cc); return [n >> 16, (n >> 8) & 255, n & 255]; };
   function fieldsPx(c, o, pal) {
     if (!FPX.nz) { FPX.nz = new Float32Array(65536); for (let i = 0; i < 65536; i++) FPX.nz[i] = hash(i * 0.731 + 3.1); FPX.cv = document.createElement('canvas'); FPX.ctx = FPX.cv.getContext('2d'); }
-    const GS = (GFX.fx ? 0.34 : 0.58) * Math.min(1, GFX.q + 0.15), hy = o.hy, f = o.f, cx = o.cx, I = o.inv;
-    const bw = Math.max(8, Math.round(W * GS)), y0 = Math.max(0, Math.floor(hy)), bh = Math.max(4, Math.round((H - y0) * GS));
+    const GS0 = (GFX.fx ? 0.34 : 0.58) * Math.min(1, GFX.q + 0.15), hy = o.hy, f = o.f, cx = o.cx, I = o.inv;
+    const y0 = Math.max(0, Math.floor(hy)), GS = Math.min(GS0, Math.sqrt(1.1e5 / Math.max(1, W * (H - y0)))), bw = Math.max(8, Math.round(W * GS)), bh = Math.max(4, Math.round((H - y0) * GS)); // anggaran ±110 rb piksel: layar laptop lebar tidak menghitung 5x lebih banyak piksel tanah per frame
     if (FPX.w !== bw || FPX.h !== bh) { FPX.w = FPX.cv.width = bw; FPX.h = FPX.cv.height = bh; FPX.img = FPX.ctx.createImageData(bw, bh); }
     const LUT = I.lut, d = FPX.img.data, night = o.night, storm = o.storm, tt = performance.now() / 1000, x0 = o.x0;
     const RIV = (ROUTE.bridges || (ROUTE.bridge ? [ROUTE.bridge] : [])).filter((B) => !B.land).map((B) => [B.from + 4, B.to - 4, !!B.viaduct]), rivC = rgbA(night ? '#232a55' : mix('#5f8ea2', '#86bdd0', pal.p)), forC = rgbA(night ? '#18261c' : mix('#2c6a34', '#357a3c', pal.p)); // sungai di bawah jembatan: berlaku ke segala arah (juga saat menoleh)
@@ -9892,7 +9892,7 @@
       const sun = V.sun || sunPos(V);
       c.save(); c.globalCompositeOperation = 'soft-light'; const bg = c.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, W * 0.75); bg.addColorStop(0, 'rgba(255,214,150,0.55)'); bg.addColorStop(0.5, 'rgba(255,170,120,0.2)'); bg.addColorStop(1, (!MIS.dusk && !MIS.golden) ? 'rgba(70,100,160,0.08)' : MIS.golden ? 'rgba(70,100,160,0.14)' : 'rgba(90,70,150,0.22)'); c.fillStyle = bg; c.fillRect(-W, -H, W * 3, H * 3); c.restore();
       const hz = c.createLinearGradient(0, V.gy - 7 * V.ppm, 0, V.gy + 1.5 * V.ppm); hz.addColorStop(0, 'rgba(255,196,150,0)'); hz.addColorStop(0.7, 'rgba(255,196,150,0.16)'); hz.addColorStop(1, 'rgba(255,196,150,0)'); c.fillStyle = hz; c.fillRect(-W, V.gy - 7 * V.ppm, W * 3, 8.5 * V.ppm);
-      const vg = c.createRadialGradient(W / 2, H * 0.5, Math.min(W, H) * 0.45, W / 2, H * 0.5, Math.max(W, H) * 0.8); vg.addColorStop(0, 'rgba(30,16,50,0)'); vg.addColorStop(1, (!MIS.dusk && !MIS.golden) ? 'rgba(20,24,40,0.16)' : MIS.golden ? 'rgba(24,20,30,0.22)' : 'rgba(30,16,50,0.3)'); c.fillStyle = vg; c.fillRect(-W, -H, W * 3, H * 3);
+      const vg = c.createRadialGradient(W / 2, H * 0.5, Math.min(W, H) * 0.45, W / 2, H * 0.5, Math.max(W, H) * 0.8); vg.addColorStop(0, 'rgba(30,16,50,0)'); vg.addColorStop(1, (!MIS.dusk && !MIS.golden) ? 'rgba(20,24,40,0.16)' : MIS.golden ? 'rgba(24,20,30,0.22)' : 'rgba(30,16,50,0.3)'); if (GFX.fx < 1) { c.fillStyle = vg; c.fillRect(0, 0, W, H); }
     }
     const P = MIS.pal; if (!P) return;
     if (P.mist && !V.tf) {
@@ -12178,8 +12178,8 @@
     // silau natural: inti kecil sangat terang, halo hangat berlapis, dan selubung cahaya (veiling glare) tipis di seluruh layar;
     // tanpa sinar bintang berputar, garis anamorfik, atau cincin pelangi. Pantulan lensa hanya tiga lingkaran samar.
     for (const [r, a, col] of [[22, 0.75, '255,252,240'], [70, 0.34, '255,236,196'], [170, 0.14, '255,220,170']]) { const rr = r * u, g = c.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, rr); g.addColorStop(0, `rgba(${col},${(a * K).toFixed(3)})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(sun.x - rr, sun.y - rr, rr * 2, rr * 2); }
-    const halo = c.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, W * 0.45); halo.addColorStop(0, `rgba(255,222,168,${(0.12 * K).toFixed(3)})`); halo.addColorStop(1, 'rgba(255,222,168,0)'); c.fillStyle = halo; c.fillRect(0, 0, W, H);
-    c.fillStyle = `rgba(255,232,196,${(0.025 * K * behind).toFixed(3)})`; c.fillRect(0, 0, W, H); // selubung cahaya: kontras sedikit turun saat menghadap matahari
+    const halo = c.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, W * 0.45); halo.addColorStop(0, `rgba(255,222,168,${(0.12 * K).toFixed(3)})`); halo.addColorStop(1, 'rgba(255,222,168,0)'); c.fillStyle = halo; c.fillRect(sun.x - W * 0.45, sun.y - W * 0.45, W * 0.9, W * 0.9);
+    if (GFX.fx < 1) { c.fillStyle = `rgba(255,232,196,${(0.025 * K * behind).toFixed(3)})`; c.fillRect(0, 0, W, H); } // selubung cahaya: kontras sedikit turun saat menghadap matahari
     const ax = W * 0.5 - sun.x, ay = H * 0.52 - sun.y;
     for (const [f, r, rgb, a] of [[0.55, 0.016, '210,226,255', 0.035], [1.1, 0.03, '255,214,176', 0.025], [1.55, 0.05, '200,236,220', 0.018]]) {
       const gx = sun.x + ax * f, gy2 = sun.y + ay * f, rr = r * W, al = a * K * behind, gg = c.createRadialGradient(gx, gy2, 0, gx, gy2, rr);
@@ -15040,7 +15040,7 @@
     if (!(V.sunShadow > 0.01) || !V.st || V.st !== S) return;
     const { c, ppm, gy, X, st } = V, G = dblShadowGeom(V), Lx = G.L;
     if (!SHD) SHD = document.createElement('canvas'); const cv = c.canvas; if (SHD.width !== cv.width || SHD.height !== cv.height) { SHD.width = cv.width; SHD.height = cv.height; }
-    const g = SHD.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, SHD.width, SHD.height); g.setTransform(c.getTransform());
+    const g = SHD.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; const Tc = c.getTransform(), bandY0 = Math.max(0, Math.floor((gy - 2 * ppm) * Tc.d + Tc.f)); g.clearRect(0, bandY0, SHD.width, SHD.height - bandY0); g.setTransform(Tc);
     // siluet bayangan: alas di kaki rangkaian, tepi jauh tergeser menjauhi matahari; ujung moncong (rendah) memberi bayangan pendek meruncing
     const shape = (xa, xb, y0, noseL, noseR, ext, L) => { const dx = G.dirX((xa + xb) / 2), k = (L / Lx);
       const pts = [[xa, y0], [xb, y0]];
@@ -15062,7 +15062,8 @@
     const a = 0.42 * V.sunShadow, fg = g.createLinearGradient(0, gy, 0, yMax);
     fg.addColorStop(0, `rgba(0,0,0,${a})`); fg.addColorStop(ROUTE.double ? clamp((gy + DBL_K * ROUTE.double.o * ppm - gy) / (yMax - gy), 0.05, 0.9) : 0.7, `rgba(0,0,0,${a * 0.85})`); fg.addColorStop(1, 'rgba(0,0,0,0)'); // gelap seragam di balas & sawah, memudar hanya di ujung
     g.globalCompositeOperation = 'destination-in'; g.fillStyle = fg; g.fillRect(-W, gy - ppm, W * 3, yMax - gy + 2 * ppm); g.globalCompositeOperation = 'source-over';
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(SHD, 0, 0); c.restore();
+    const bandY1 = Math.min(SHD.height, Math.ceil((yMax + 2 * ppm) * Tc.d + Tc.f)); if (bandY1 - bandY0 < 1) return;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(SHD, 0, bandY0, SHD.width, bandY1 - bandY0, 0, bandY0, SHD.width, bandY1 - bandY0); c.restore();
   }
   // jalur 2 & 3 di depan kamera (kanan Guntur): balas/lantai beton viaduk, bantalan, rel, wesel jalur 3 di stasiun
   function drawDoubleSide(V) {
@@ -17822,20 +17823,22 @@
     c.fillStyle = night ? 'rgba(10,30,30,0.35)' : 'rgba(40,80,70,0.28)'; c.fillRect(left(yB), wY, right(yB) - left(yB) + ramp, yB - wY);
     // cermin: viaduk & kereta di atas garis air dipantulkan terbalik, beriak (irisan horizontal bergeser), memudar menjauhi garis air
     if (c.canvas === cv) {
-      const Tm = c.getTransform(), hgt = Math.min(wY - (gy - 9 * ppm), yB - wY), step = Math.max(4, hgt * Tm.d / 22); // ±22 irisan: cukup untuk riak, ringan untuk HP
+      const Tm = c.getTransform(), hgt = Math.min(wY - (gy - 9 * ppm), yB - wY), step = Math.max(4, hgt * Tm.d / (GFX.fx ? 11 : 22)); // ±22 irisan: cukup untuk riak, ringan untuk HP
       const sx0 = Math.max(0, left(wY) * Tm.a + Tm.e), sw = Math.min(cv.width, right(wY) * Tm.a + Tm.e) - sx0, srcBot = wY * Tm.d + Tm.f;
       if (sw > 2 && hgt > 2) {
         c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
         // salin sekali area di atas garis air ke kanvas bantu (menyalin kanvas ke dirinya sendiri berkali-kali sangat lambat)
         const hD = Math.min(Math.ceil(hgt * Tm.d), Math.floor(srcBot)), wD = Math.ceil(sw);
-        const R = drawViaductRiver.cv || (drawViaductRiver.cv = document.createElement('canvas'));
-        if (R.width < wD || R.height < hD) { R.width = Math.max(R.width, wD); R.height = Math.max(R.height, hD); }
-        const rc = R.getContext('2d'); rc.clearRect(0, 0, wD, hD); rc.drawImage(cv, sx0, srcBot - hD, wD, hD, 0, 0, wD, hD);
+        const R = drawViaductRiver.cv || (drawViaductRiver.cv = document.createElement('canvas')), rs = 0.5, wR = Math.ceil(wD * rs), hR = Math.ceil(hD * rs);
+        if (R.width < wR || R.height < hR) { R.width = Math.max(R.width, wR); R.height = Math.max(R.height, hR); }
+        const rc = R.getContext('2d'), nf = (drawViaductRiver.n = (drawViaductRiver.n || 0) + 1);
+        if (!GFX.fx || nf % 2 || R.key !== wR + 'x' + hR) { R.key = wR + 'x' + hR; rc.clearRect(0, 0, wR, hR); rc.drawImage(cv, sx0, srcBot - hD, wD, hD, 0, 0, wR, hR); }
+        c.imageSmoothingEnabled = true;
         for (let k = 0; k * step < hD; k++) {
           const dyD = k * step, depth = dyD / hD, h1 = Math.min(step, hD - dyD), sy = hD - dyD - h1;
           const off = Math.sin(dyD * 0.09 / Tm.d + tt * 2.2) * (1.2 + depth * 5) * Tm.a + Math.sin(dyD * 0.023 / Tm.d - tt * 1.1) * 2 * Tm.a;
           c.globalAlpha = (night ? 0.55 : 0.62) * (1 - depth * 0.75);
-          c.save(); c.translate(0, srcBot + dyD + h1); c.scale(1, -1); c.drawImage(R, 0, sy, wD, h1, sx0 + off, 0, wD, h1); c.restore(); // tiap irisan dibalik agar cermin utuh
+          c.setTransform(1, 0, 0, -1, 0, srcBot + dyD + h1); c.drawImage(R, 0, sy * rs, wR, h1 * rs, sx0 + off, 0, wD, h1); // tiap irisan dibalik agar cermin utuh
         }
         c.restore();
       }
@@ -17874,7 +17877,9 @@
     const sm = [[0, 0], [0.25, 0.156], [0.5, 0.5], [0.75, 0.844], [1, 1]];
     if (b < d) { sm.forEach(([t, al]) => st(a + (b - a) * t, al)); sm.forEach(([t, al]) => st(d + (e - d) * t, 1 - al)); } else { st(a, 0); st((a + e) / 2, 1); st(e, 0); }
     x.globalCompositeOperation = 'destination-in'; x.fillStyle = g; x.fillRect(-W * 4, -W * 4, W * 9, W * 9); x.globalCompositeOperation = 'source-over';
-    c0.save(); c0.setTransform(1, 0, 0, 1, 0, 0); c0.globalAlpha = 1; c0.drawImage(SCN, 0, 0); c0.restore();
+    const T = x.getTransform(), dx0 = Math.max(0, Math.floor(Math.min(a, e) * T.a + T.e) - 2), dx1 = Math.min(SCN.width, Math.ceil(Math.max(a, e) * T.a + T.e) + 2);
+    if (dx1 - dx0 < 1) return;
+    c0.save(); c0.setTransform(1, 0, 0, 1, 0, 0); c0.globalAlpha = 1; c0.drawImage(SCN, dx0, 0, dx1 - dx0, SCN.height, dx0, 0, dx1 - dx0, SCN.height); c0.restore();
   }
   function sceneWeight(V, sc) { const cx = V.camX + W / (2 * V.ppm); return smooth(sc.from - 250, sc.from + 150, cx) * (1 - smooth(sc.to - 150, sc.to + 250, cx)); }
 
@@ -19028,7 +19033,7 @@ c.restore();
     if (last) { const dg = Math.min(250, now - last); PERF.gap += (dg - PERF.gap) * (1 - Math.exp(-dg / 350)); } // rata-rata berbasis waktu: bereaksi dalam ±1 detik walau fps rendah
     if (!GFX.lock && mode === 'play' && now - (PERF.chk || 0) > 1000) { PERF.chk = now; // periksa tiap detik (bukan tiap 45 frame: di HP lambat itu bisa 30 detik)
       // berat: turunkan resolusi dulu; bila sudah minimum (atau layar DPR 1), kurangi efek berat bertahap. Sangat berat (< 18 fps): langsung turun satu tingkat. Ringan lagi: efek dipulihkan dulu, lalu resolusi
-      if (PERF.gap > 30) { GFX.fast = 0; if (++GFX.slow >= (PERF.gap > 55 ? 1 : 2)) { GFX.slow = 0; if (GFX.q > 0.6 && wantDPR() > 0.6) GFX.q = Math.max(0.6, GFX.q - 0.2); else if (GFX.fx < 2) GFX.fx++; } }
+      if (PERF.gap > 30) { GFX.fast = 0; if (++GFX.slow >= (PERF.gap > 55 ? 1 : 2)) { GFX.slow = 0; if (GFX.q > 0.6 && wantDPR() > 1.05) GFX.q = Math.max(0.6, GFX.q - 0.2); else if (GFX.fx < 2) GFX.fx++; else if (GFX.q > 0.75) GFX.q = Math.max(0.75, GFX.q - 0.1); } }
       else if (PERF.gap < 19) { GFX.slow = 0; if (++GFX.fast >= 6) { GFX.fast = 0; if (GFX.fx > 0) GFX.fx--; else if (GFX.q < 1) GFX.q = Math.min(1, GFX.q + 0.2); } }
       else { GFX.slow = 0; GFX.fast = 0; }
     }
