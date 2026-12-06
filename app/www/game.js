@@ -1604,11 +1604,38 @@
       if (!ac || ac.state !== 'running') return;
       while (nextBeat < ac.currentTime + 0.4) { playBeat(beat, nextBeat - ac.currentTime); nextBeat += BEAT; beat++; }
     }
+    // ---- musik Sumatra (Minangkabau): talempong pacik tiga pemain yang saling mengisi, gandang, dan saluang yang mendesah ----
+    let region = 'jawa';
+    const TL = [1, 1.125, 1.25, 1.5, 1.667, 2, 2.25, 2.5], TBASE = 294; // tangga nada talempong (pentatonik-diatonik)
+    const T_A = [0, 2, 4, 2, 0, 2, 4, 5, 3, 2, 0, 2, 3, 4, 2, 0], T_B = [3, 4, 3, 1, 3, 4, 5, 4, 2, 3, 1, 3, 2, 4, 3, 1], T_C = [5, 7, 6, 5, 6, 7, 5, 4];
+    const SALUANG = [4, 3, 2, 1, 2, 0, 1, 2, 4, 5, 4, 3, 2, 1, 0, 0]; // frasa saluang: satu nada panjang tiap 4 ketuk
+    function talempong(freq, vol, dur, d) { // gong kecil bertombol: nada dasar terang, parsial oktaf sedikit sumbang, dengung pendek
+      tone(freq, vol, dur, { bus: music, delay: d, attack: 0.003 });
+      tone(freq * 2.01, vol * 0.32, dur * 0.5, { bus: music, delay: d, attack: 0.003 });
+      tone(freq * 3.03, vol * 0.08, dur * 0.25, { bus: music, delay: d, attack: 0.002 });
+      tone(freq + 3.1, vol * 0.4, dur * 0.8, { bus: music, delay: d, attack: 0.004 });
+    }
+    function saluang(freq, vol, dur, d, to) { // suling bambu Minang: nada lembut, desah napas, sedikit meliuk di ujung
+      tone(freq, vol, dur, { type: 'sine', bus: music, delay: d, attack: Math.min(0.35, dur * 0.25), to: to || freq * 0.985, glide: dur });
+      tone(freq * 2, vol * 0.08, dur * 0.9, { type: 'sine', bus: music, delay: d, attack: 0.3 });
+      burst(freq * 2.2, 1.6, vol * 0.5, Math.min(0.5, dur * 0.4), 'bandpass', music, d);
+    }
+    function playMinang(i, d) {
+      const pos = i % 16, q = BEAT / 4, T = TBASE;
+      talempong(T * TL[T_A[pos]], 0.19, 0.7, d);                                   // pembawa (pambao) di ketuk
+      talempong(T * 2 * TL[T_B[pos] % 8] / 2, 0.12, 0.5, d + q * 2);                   // peningkah di sela ketuk
+      if (pos % 2 === 1) { talempong(T * TL[T_C[(i >> 1) % 8]], 0.07, 0.35, d + q); talempong(T * TL[T_C[((i >> 1) + 3) % 8]], 0.065, 0.35, d + q * 3); } // pandasi berkelindan
+      if ([0, 3, 6, 8, 10, 13].includes(pos)) tone(120, 0.15, 0.24, { bus: music, delay: d, to: 78, glide: 0.2 }); // gandang: dum
+      if ([2, 5, 11, 14].includes(pos)) { burst(1500, 2.4, 0.055, 0.05, 'bandpass', music, d + q * 2); tone(380, 0.025, 0.05, { bus: music, delay: d + q * 2 }); } // gandang: tak
+      if (pos === 15) { tone(98, 0.22, 3.5, { bus: music, delay: d, attack: 0.02 }); tone(99.4, 0.14, 3.5, { bus: music, delay: d, attack: 0.02 }); } // gong penutup kalimat
+      if (i % 4 === 0) { const k = (i >> 2) % SALUANG.length, n0 = TL[SALUANG[k]], n1 = TL[SALUANG[(k + 1) % SALUANG.length]]; saluang(T * 2 * n0, titleMode ? 0.045 : 0.06, BEAT * 3.7, d + 0.04, T * 2 * (n0 * 0.92 + n1 * 0.08)); }
+    }
     function playBeat(i, d) {
       if (muted || !musicOn) return;
       const n = BALUNGAN[i % BALUNGAN.length];
       const nx = BALUNGAN[(i + 1) % BALUNGAN.length];
       const pos = i % 16;
+      if (region === 'sumatra') playMinang(i, d); else {
       metal(BASE * SL[n], 0.22, 1.5, music, d);                       // saron
       metal(BASE * 2 * SL[n], 0.07, 0.5, music, d + BEAT * 0.5);      // bonang (imbal)
       metal(BASE * 2 * SL[nx], 0.05, 0.4, music, d + BEAT * 0.75);
@@ -1621,6 +1648,7 @@
       }
       if (pos % 2 === 0) tone(110, 0.16, 0.22, { bus: music, delay: d, to: 70, glide: 0.18 });
       if (pos % 4 === 1) burst(2200, 1.5, 0.05, 0.06, 'bandpass', music, d + BEAT * 0.5);
+      }
       if (!titleMode) { // musik adaptif saat bermain
         MUS.tense += (MUS.tT - MUS.tense) * 0.3; MUS.relief += (MUS.rT - MUS.relief) * 0.2;
         const T = MUS.tense, Rl = MUS.relief * (1 - T);
@@ -1637,6 +1665,7 @@
         }
         return;
       }
+      if (region === 'sumatra') return;
       // lagu menu: alas nada hangat, kendang, dan suling agar halaman utama terasa hidup
       if (pos % 8 === 0) {
         tone(BASE * 0.5 * SL[n], 0.05, BEAT * 8.4, { type: 'triangle', bus: music, delay: d, attack: 0.9 });
@@ -1969,7 +1998,7 @@
     }
 
     return {
-      init, update, announce,
+      init, update, announce, setRegion(r) { region = r === 'sumatra' ? 'sumatra' : 'jawa'; }, get region() { return region; },
       pantoRaise() { // desis silinder udara + dengung motor penggerak saat pantograf naik
         if (!ac || muted) return;
         const t = ac.currentTime;
@@ -4273,7 +4302,7 @@
     ui.hud.hidden = !(name === 'play' || name === 'pause');
     ui.hud.classList.toggle('paused', name === 'pause');
     if (name !== 'play') { toastTimer = 0; ui.toast.className = ''; }
-    if (name === 'title') { renderMissionList(); const st = ui.screens.title; st.classList.remove('enter'); void st.offsetWidth; st.classList.add('enter'); requestAnimationFrame(() => fitLogo && fitLogo()); const th = $('tapHint'); if (th) th.classList.toggle('gone', Sound.ready || !Sound.musicOn || Sound.muted); }
+    if (name === 'title') { Sound.setRegion('jawa'); renderMissionList(); const st = ui.screens.title; st.classList.remove('enter'); void st.offsetWidth; st.classList.add('enter'); requestAnimationFrame(() => fitLogo && fitLogo()); const th = $('tapHint'); if (th) th.classList.toggle('gone', Sound.ready || !Sound.musicOn || Sound.muted); }
     if (name !== 'play' && name !== 'pause') $('radio').hidden = true;
   }
   const bestOf = (id) => Number(store.get('relnusantara.best.' + id) || 0);
@@ -5005,6 +5034,7 @@
     const L = fx * (0.22 + Math.random() * 0.16), a = force ? force * fx : fx * (0.25 + Math.random() * 0.3), b = Math.min(fx - 1200, a + L);
     ROUTE.shower = { from: a, full: a + L * 0.22, ease: b - L * 0.3, to: b, dry: b + Math.max(600, L * 0.4), msgIn: false, msgOut: false }; }
   function startMission() {
+    { const bm = MISSIONS[MIS.base] || MIS; Sound.setRegion(/Sumatra/.test(bm.chapter || '') ? 'sumatra' : 'jawa'); } // musik daerah: talempong & saluang di Sumatra, gamelan di Jawa
     try { preloadCine(); } catch (e) { /* video diunduh saat diputar */ }
     try { const md = MIS.dusk || MIS.golden ? 1 : 0; for (let v = 0; v < 5; v++) tree3DSprite(v, md); } catch (e) { /* pohon 3D dibuat saat pertama tampil */ }
     if (ROUTE.tunnel) { const T = ROUTE.tunnel, FL = tunFlora(T), nt = MIS.sky === 'night', sm = !nt && stormNow(T.from) > 0.5, amb = nt ? [0.42, 0.47, 0.62] : sm ? [0.78, 0.8, 0.84] : [1, 1, 1], wm = !nt && !sm && !!(MIS.dusk || MIS.golden);
@@ -19259,6 +19289,7 @@ c.restore();
     get S() { return S; },
     finish: () => { if (S && S.mode === 'play') finish(); }, // dipakai uji otomatis & pratinjau layar hasil
     starsDemo: (n) => { renderResStars(n, false); Sound.stars(n); },
+    musicRegion: (r) => Sound.setRegion(r), // pratinjau musik daerah
     radio: (t, w, i) => radio(t, 6, w, i), portrait: (id) => PORTRAIT(id),
     get mode() { return mode; },
     get cine() { return CINE; },
