@@ -17812,15 +17812,15 @@
   // sungai lebar di bawah viaduk Sumatra: permukaan air memantulkan langit, viaduk & kereta (cermin bergelombang),
   // jalur kilau matahari, riak bergerak, tepian berbatu-rumput di kedua ujung
   function drawViaductRiver(V, x0, x1, wY) {
-    const { c, ppm, gy } = V, night = V.night, storm = V.storm, tt = performance.now() / 1000, ramp = 40 * ppm, yB = H + 4;
+    const { c, ppm, gy } = V, night = V.night, storm = V.storm, tt = performance.now() / 1000, ramp = 12 * ppm, yB = H + 4;
     const left = (y) => x0 - ramp + (ramp * 0.7) * (y - wY) / Math.max(1, yB - wY), right = (y) => x1 + ramp - (ramp * 0.7) * (y - wY) / Math.max(1, yB - wY);
     const T = skyTone(), path = () => { c.beginPath(); c.moveTo(left(wY), wY); c.lineTo(right(wY), wY); c.lineTo(right(yB), yB); c.lineTo(left(yB), yB); c.closePath(); };
     c.save(); path(); c.clip();
     // warna dasar: cakrawala terpantul di dekat garis air, langit atas makin ke depan (dekat kamera), air keruh kehijauan di bawah
     const g = c.createLinearGradient(0, wY, 0, yB);
     g.addColorStop(0, night ? '#1e2846' : storm ? '#7d8c96' : `rgb(${T.hor})`); g.addColorStop(0.35, night ? '#141c34' : storm ? '#5d6c76' : `rgb(${T.mid})`); g.addColorStop(1, night ? '#0a1020' : storm ? '#3e4a52' : `rgb(${T.top})`);
-    c.fillStyle = g; c.fillRect(left(yB), wY, right(yB) - left(yB) + ramp, yB - wY);
-    c.fillStyle = night ? 'rgba(10,30,30,0.35)' : 'rgba(40,80,70,0.28)'; c.fillRect(left(yB), wY, right(yB) - left(yB) + ramp, yB - wY);
+    c.fillStyle = g; c.fillRect(left(wY) - 2, wY, right(wY) - left(wY) + 4, yB - wY);
+    c.fillStyle = night ? 'rgba(10,30,30,0.35)' : 'rgba(40,80,70,0.28)'; c.fillRect(left(wY) - 2, wY, right(wY) - left(wY) + 4, yB - wY);
     // cermin: viaduk & kereta di atas garis air dipantulkan terbalik, beriak (irisan horizontal bergeser), memudar menjauhi garis air
     if (c.canvas === cv) {
       const Tm = c.getTransform(), hgt = Math.min(wY - (gy - 9 * ppm), yB - wY), step = Math.max(4, hgt * Tm.d / (GFX.fx ? 11 : 22)); // ±22 irisan: cukup untuk riak, ringan untuk HP
@@ -17858,7 +17858,9 @@
     c.restore();
     // tepian: lereng rumput & batu di kedua ujung, menyentuh air
     for (const sg of [-1, 1]) { const xe = sg < 0 ? x0 - ramp : x1 + ramp, xi = sg < 0 ? left(yB) : right(yB);
-      c.fillStyle = night ? '#16261a' : mix('#3f6a34', '#4f7e3e', V.p); c.beginPath(); c.moveTo(xe - sg * ramp, gy + 1.4 * ppm); c.lineTo(xe, wY); c.lineTo(xi, yB); c.lineTo(xi - sg * ramp * 2, yB); c.lineTo(xe - sg * ramp * 2, gy + 1.4 * ppm); c.closePath(); c.fill();
+      const bc = night ? '22,38,26' : V.p > 0.5 ? '79,126,62' : '63,106,52', xm = (xe + xi) / 2, bg = c.createLinearGradient(xm, 0, xm + sg * ramp * 0.9, 0);
+      bg.addColorStop(0, `rgb(${bc})`); bg.addColorStop(0.55, `rgba(${bc},0.85)`); bg.addColorStop(1, `rgba(${bc},0)`); c.fillStyle = bg;
+      c.beginPath(); c.moveTo(xe + sg * 0.1 * ramp, gy + 1.4 * ppm); c.lineTo(xe, wY); c.lineTo(xi, yB); c.lineTo(xi + sg * ramp, yB); c.lineTo(xe + sg * ramp * 0.7, gy + 1.4 * ppm); c.closePath(); c.fill();
       c.fillStyle = night ? '#2a2a2e' : '#8a8478'; for (let k = 0; k < 9; k++) { const t = k / 9, x = xe + (xi - xe) * t + sg * hash(k + sg) * 1.5 * ppm, y = wY + (yB - wY) * t; c.beginPath(); c.ellipse(x, y, (0.5 + hash(k * 2 + sg) * 0.6) * ppm, 0.35 * ppm, 0, 0, 7); c.fill(); } }
   }
   // ---------- pemandangan bervariasi per bagian rute (kota, pesisir, hutan jati, tambak garam) ----------
