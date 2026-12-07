@@ -2539,6 +2539,8 @@
       if (toastCool[key] && now - toastCool[key] < 6000) return;
       toastCool[key] = now;
     }
+    if (ui.coach && !ui.coach.hidden && kind !== 'bad' && kind !== 'warn') return; // satu suara pada satu waktu: saat pemandu bicara, info & pujian kecil tidak ditampilkan
+    if (!$('radio').hidden && kind === 'good' && pri < 3) return; // radio sedang tampil: pujian kecil cukup lewat bunyi/getar
     if (toastTimer > 0 && pri < toastPri) return;
     ui.toast.textContent = msg;
     ui.toast.className = 'show ' + kind;
@@ -2835,8 +2837,11 @@
     return (id) => P[id] ? `<svg viewBox="0 0 64 64" aria-hidden="true">${P[id]}</svg>` : null;
   })();
   function setAvatar(el, id) { if (!el) return; const sv = PORTRAIT(id); if (sv) { el.innerHTML = sv; el.classList.add('pic'); } else { el.textContent = id; el.classList.remove('pic'); } }
+  const RADIO_Q = [];
   function radio(text, dur = 6.5, who = 'Rahmat', initials = 'RH') {
-    const el = $('radio');
+    if (mode === 'play' && ui.coach && !ui.coach.hidden) { if (RADIO_Q.length < 3) RADIO_Q.push([text, dur, who, initials]); return; } // tunggu pemandu selesai
+    if (toastTimer > 0 && !/bad|warn/.test(ui.toast.className)) { toastTimer = 0; ui.toast.className = ''; } // radio menggantikan toast info
+    const el = $('radio'); RADIO_Q.cur = [text, dur, who, initials];
     $('radioText').textContent = text;
     $('radioWho').textContent = `Radio · ${who}`;
     setAvatar($('radioAvatar'), initials);
@@ -3775,7 +3780,7 @@
     const sig = gs.map((g) => g.state).join('|');
     if (sig !== goalSig) {
       const changed = goalSig ? goalSig.split('|') : [];
-      showGoals(changed.length ? 4500 : 6000);
+      showGoals(changed.length ? 2500 : 4000);
       el.innerHTML = gs.map((g, i) => `<li class="gchip ${g.state}${changed.length && changed[i] !== g.state ? ' flash' : ''}"><span class="s">★</span><span class="t">${g.label}</span><span class="m">${g.state === 'ok' ? '✓' : g.state === 'lost' ? '✕' : ''}</span></li>`).join('');
       goalSig = sig;
     }
@@ -3853,6 +3858,8 @@
       const b = beats[i];
       $('coachWho').textContent = TUT_WHO[b.who]; setAvatar($('coachAv'), b.who); $('coachText').textContent = b.text;
       coach.hidden = false;
+      if (toastTimer > 0 && !/bad/.test(ui.toast.className)) { toastTimer = 0; ui.toast.className = ''; }
+      if (!$('radio').hidden && radioTimer > 0 && RADIO_Q.cur) { RADIO_Q.unshift(RADIO_Q.cur); radioTimer = 0; $('radio').hidden = true; } // radio yang bertabrakan diputar ulang setelah pemandu selesai
     }
     // ikuti posisi kontrol yang disorot (layout bisa berubah)
     const b = beats[T.active], tg = document.querySelector(b.target);
@@ -5154,8 +5161,7 @@
     setClass(ui.lever, 'awake', needLever || now < leverWakeUntil || leverDrag);
     setClass(ui.lever, 'urgent', danger && !leverDrag);
     // bintang: tampil jelas di awal misi, saat sasaran berubah, saat dijeda, dan saat sasaran terancam
-    const atRisk = S.comfort < 85 || S.overT > 0.4;
-    setClass(ui.goalChips, 'dim', !(now < goalShowUntil || mode === 'pause' || atRisk));
+    setClass(ui.goalChips, 'dim', !(now < goalShowUntil || mode === 'pause')); // saat terancam: tetap ringkas (warna bintang yang memberi tahu), tidak melebar menutupi layar
     // papan batas kecepatan: jelas saat mendekati/melebihi batas atau ada batas baru di depan
     const { lim } = currentLimit(), nl = nextLimitAhead();
     const limNeed = kmh > lim - 4 || (nl && nl.from - S.x < 250 && nl.limit < kmh + 2) || S.yellowLimit;
@@ -10146,9 +10152,9 @@
     const al = st.alarm;
     if (al) {
       al.t += dt;
-      if (al.t > 3) st.alarm = null;
+      if (al.t > 2.3) st.alarm = null;
       else {
-        const pulse = (1 - al.t / 3) * (0.6 + 0.4 * Math.sin(al.t * 12));
+        const pulse = (1 - al.t / 2.3) * (0.6 + 0.4 * Math.sin(al.t * 12));
         const vg = c.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62);
         vg.addColorStop(0, 'rgba(220,40,30,0)'); vg.addColorStop(1, `rgba(220,40,30,${0.5 * pulse})`);
         c.fillStyle = vg; c.fillRect(0, 0, W, H);
@@ -10174,12 +10180,12 @@
     }
   }
   function stamp(c, title, sub, t, scale, red) {
-    const inT = ease01(t / 0.35), out = t > 2.4 ? clamp((t - 2.4) / 0.5, 0, 1) : 0;
+    const inT = ease01(t / 0.3), out = t > 1.8 ? clamp((t - 1.8) / 0.4, 0, 1) : 0;
     if (out >= 1) return;
-    const fs = Math.round(clamp(H * 0.15, 34, 72));
+    const fs = Math.round(clamp(H * 0.11, 26, 52));
     c.save(); c.globalAlpha = 1 - out;
-    c.translate(W / 2, H * 0.36); c.rotate(-0.06);
-    const k = lerp(1.7, 1, inT) * scale; c.scale(k, k);
+    c.translate(W / 2, H * 0.3); c.rotate(-0.04);
+    const k = lerp(1.35, 1, inT) * scale; c.scale(k, k);
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.font = `900 ${fs}px "Big Shoulders Display", "Arial Narrow", sans-serif`;
     const w = c.measureText(title).width + fs * 0.6, hh = fs * 1.3;
@@ -11431,13 +11437,16 @@
       showPostcard(lm.id, got.length);
     }
   }
-  let pcTimer = 0;
+  let pcTimer = 0, PC_Q = null;
+  const msgBusy = () => !!(S && S.alarm) || !$('radio').hidden || (toastTimer > 0 && /bad|warn/.test(ui.toast.className)) || (ui.coach && !ui.coach.hidden) || !!$('choiceBox');
   function showPostcard(id, n) {
     const d = LANDMARKS[id], el = $('postcard'); if (!d || !el) return;
+    if (msgBusy()) { PC_Q = [id, n]; return; } // kartu pos menunggu layar tenang (tanpa radio/peringatan)
+    PC_Q = null;
     $('pcTitle').textContent = d.name; $('pcSub').textContent = d.sub; $('pcCount').textContent = `Kartu pos ${n} dari ${LM_IDS.length}`;
     const cv2 = $('pcArt'), c2 = cv2.getContext('2d');
     drawCardArt(c2, cv2.width, cv2.height, d, true);
-    el.hidden = false; el.classList.remove('out'); pcTimer = 5;
+    el.hidden = false; el.classList.remove('out'); pcTimer = 3.6;
     Sound.signalChime();
   }
   function drawCardArt(c2, w, h, d, got) {
@@ -19283,9 +19292,11 @@ c.restore();
       idleState.smoke = idleState.smoke.filter((pp) => pp.life < pp.max);
     }
     const layoutTick = now - (PERF.lay || 0) > 120; if (layoutTick) PERF.lay = now; // posisi elemen HUD dihitung ±8×/dtk (membaca tata letak tiap frame memperlambat HP)
+    if (PC_Q && mode === 'play' && pcTimer <= 0 && !msgBusy()) showPostcard(...PC_Q); else if (PC_Q && mode !== 'play' && mode !== 'pause') PC_Q = null;
     if (pcTimer > 0) { if (layoutTick) placePostcard(); pcTimer -= dt; const pc = $('postcard'); if (pcTimer <= 0.5) pc.classList.add('out'); if (pcTimer <= 0 || mode !== 'play') { pc.hidden = true; pcTimer = 0; } }
     if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) ui.toast.className = ''; }
     if (radioTimer > 0 && mode === 'play') { radioTimer -= dt; if (radioTimer <= 0) $('radio').hidden = true; }
+    if (RADIO_Q.length && mode === 'play' && radioTimer <= 0 && ui.coach && ui.coach.hidden) radio(...RADIO_Q.shift()); else if (RADIO_Q.length && mode !== 'play' && mode !== 'pause') RADIO_Q.length = 0;
     if (!$('radio').hidden) {
       if (layoutTick) placeRadio();
       const el = $('radio'); el.classList.toggle('fade', radioTimer < radioDur * 0.4);
