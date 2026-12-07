@@ -1514,3 +1514,23 @@ body.cabfull #lever { background-color: rgba(8, 12, 18, 0.45); border-radius: 22
 .sh-preview img { max-height: 74vh; max-width: 88vw; transform: rotate(-1deg); }
 #btnShareRes { margin-top: 10px; }
 #btnShareRes[hidden] { display: none; }
+.vig-alarm { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%); z-index: 30; display: grid; gap: 2px; justify-items: center; padding: 12px 26px; border-radius: 16px; border: 2px solid #ffd35a; background: rgba(140, 20, 16, 0.88); color: #fff; font: 800 13px var(--body); cursor: pointer; box-shadow: 0 0 0 0 rgba(255, 80, 60, 0.7); animation: vigPulse 0.6s infinite; -webkit-tap-highlight-color: transparent; }
+.vig-alarm b { font-family: var(--display); font-size: 30px; letter-spacing: 0.12em; color: #ffd35a; }
+.vig-alarm small { font-size: 11px; opacity: 0.85; font-weight: 600; }
+.vig-alarm[hidden] { display: none; }
+@keyframes vigPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 80, 60, 0.7); } 50% { box-shadow: 0 0 0 14px rgba(255, 80, 60, 0); background: rgba(190, 30, 22, 0.92); } }
+
+/* layar bermain lebih lega: teks overlay lebih kecil & ringkas agar tidak menutupi pemandangan */
+#toast { max-width: min(400px, 50vw); padding: 6px 13px 6px 9px; gap: 8px; font-size: 12px; line-height: 1.3; }
+#toast::before { width: 8px; height: 8px; box-shadow: 0 0 0 3px rgba(159, 179, 200, 0.2); }
+#coachBubble { max-width: min(300px, 42vw); padding: 7px 10px; font-size: 12px; line-height: 1.32; gap: 7px; }
+#coachBubble .av { width: 24px; height: 24px; }
+#radio { box-sizing: border-box; max-width: min(390px, 45vw); padding: 7px 24px 7px 9px; grid-template-columns: 30px minmax(0, 1fr); gap: 9px; border-radius: 14px; }
+#radio .avatar { width: 30px; height: 30px; }
+#radio p { font-size: 12px; line-height: 1.32; }
+#radio small { font-size: 9px; }
+#postcard { width: 196px; gap: 8px; padding: 6px 10px 6px 6px; }
+#postcard canvas { width: 44px; height: 55px; }
+#postcard b { font-size: 15px; }
+#postcard span, #postcard em { font-size: 10px; }
+.goalchips { max-width: min(210px, 26vw); }
